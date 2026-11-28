@@ -9,7 +9,7 @@ Require Import coqutil.Word.Bitwidth coqutil.Word.Properties coqutil.Byte.
 From Stdlib Require Import Zmod.Bits.
 From Stdlib Require Import List ZArith Lia String Classes.RelationClasses.
 Import ListNotations.
-From AizelinMatching Require Import Matching MatchingImpl CancelImpl MatchCode MemOrd Tactics Loop.
+From AizelinMatching Require Import Matching MatchingImpl CancelImpl MatchCode MemOrd Tactics Loop CancelLoop.
 Local Open Scope Z_scope. Local Open Scope string_scope. Local Open Scope list_scope.
 
 Local Notation word := (bits 32).
@@ -120,5 +120,59 @@ Section WithParameters.
         change (enc_o x) with [W (oid x); W (oprice x); W (oqty x)]. wa_goal.
         repeat (match goal with y := _ |- _ => subst y end). cbn [List.length Z.of_nat Pos.of_succ_nat Pos.succ] in *.
         ecancel_assumption.
+  Qed.
+
+  Global Instance spec_of_cx_run : spec_of "cx_run" :=
+    fnspec! "cx_run" a n st id / (l : list ord) (i : nat) (x y : word) R,
+    { requires k tr m := m =* wa a (flat_o (rev l)) * wa st [x; y] * R /\
+        n = W (List.length l) /\ id = W i /\ Z.of_nat (List.length l) < 2 ^ 32 /\ Z.of_nat i < 2 ^ 32 /\
+        Forall ord_ok l /\ NoDup (map oid l);
+      ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
+        exists g f', M =* wa a ((flat_o (rev (rm i l)) ++ hcell f' g)%list) * wa st [W (b2n f'); W (rmq i l)] * R }.
+
+  Lemma cx_run_ok : program_logic_goal_for_function! cx_run.
+  Proof.
+    repeat straightline.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
+    seprewrite_in wa2 Hm.
+    repeat straightline.
+    set (s0 := mkcst [] (rev l) false 0%nat).
+    assert (Hc0 : cinv (Datatypes.length l) 0 s0).
+    { unfold cinv, s0. cbn. rewrite length_rev. repeat split; try lia. apply Forall_rev. assumption. }
+    eapply LeakageWeakestPreconditionProperties.Proper_cmd; [|
+      refine (while_counter_var functions _ _ "n" (Datatypes.length l)
+        (fun j m' => exists g, (wa a ((flat_o (cd (citer j i s0)) ++ (hcell (cf (citer j i s0)) g ++ flat_o (cr (citer j i s0))))%list) ⋆
+              (wa st [W (b2n (cf (citer j i s0))); W (cq (citer j i s0))] ⋆ R))%sep m')
+        ltac:(assumption) ?[Hb1] ltac:(discriminate) ?[Hstep1] _ _ _ 0%nat ltac:(lia) ?[Hinv1])].
+    4: { exists (mkord 0 0 0). cbn [citer]. unfold s0. cbn [cd cr cf cq hcell b2n List.app]. change (flat_o []) with (@nil word). cbn [List.app].
+         change (W 0) with (Zmod.of_Z (2 ^ 32) 0). wa_goal. repeat (match goal with y := _ |- _ => subst y end). ecancel_assumption. }
+    3: { intros j mA kA trA Hj (g & Hm2).
+         destruct (cinv_citer (Datatypes.length l) i s0 Hc0 j ltac:(lia)) as (HC1 & HC2 & HC3).
+         destruct (citer j i s0) as [D R0 f0 q0] eqn:Es. cbn [cd cr cf cq] in *.
+         destruct R0 as [|x0 r0]; [cbn in HC2; lia|].
+         inversion HC3; subst. change (flat_o (x0 :: r0)) with (enc_o x0 ++ flat_o r0) in Hm2.
+         repeat straightline.
+         straightline_call.
+         { refine (conj _ (conj _ (conj _ (conj _ _)))).
+           - ecancel_assumption.
+           - reflexivity.
+           - reflexivity.
+           - assumption.
+           - assumption. }
+         intros (-> & -> & (kk & ->) & g2 & Hm3).
+         repeat straightline.
+         split; [close_trace|].
+         split; [reflexivity|].
+         split.
+         { unfold l1, l'. rewrite map.put_put_same. f_equal. unfold t. exact (eq_sym (W_S _)). }
+         exists g2. rewrite citer_S_r. rewrite Es. ecancel_assumption. }
+    2: { unfold l0. repeat (rewrite map.get_put_diff by (intro; discriminate)). rewrite map.get_put_same. reflexivity. }
+    1: { cbv [Morphisms.pointwise_relation Basics.impl].
+         intros k1 t1 mq1 lq1 ((kx1 & ->) & -> & -> & g & Hm2).
+         destruct (cancel_model (Datatypes.length l) i l ltac:(lia) ltac:(assumption)) as [f Hf].
+         fold s0 in Hf. rewrite Hf in Hm2. cbn [cd cr cf cq] in Hm2. change (flat_o []) with (@nil word) in Hm2. rewrite app_nil_r in Hm2.
+         repeat straightline.
+         split; [close_trace|].
+         eexists g, _. ecancel_assumption. }
   Qed.
 End WithParameters.

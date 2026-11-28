@@ -104,3 +104,6 @@ Proof.
   rewrite (rmfirst_filter i _ Hr), (rm_filter i _ Hd), filter_rev. rewrite (qfirst_qsum i _ Hr), (rmq_qsum i _ Hd), qsum_rev. reflexivity.
 Qed.
 Print Assumptions cancel_model.
+
+Lemma citer_S_r N i s : citer (S N) i s = cstep i (citer N i s).
+Proof. revert s. induction N as [|N IH]; intros s; [reflexivity|]. cbn [citer]. apply IH. Qed.

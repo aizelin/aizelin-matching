@@ -6,3 +6,12 @@ Print Assumptions MatchStep.ms_full_ok.
 Print Assumptions MatchStep.ms_part_ok.
 Print Assumptions MatchStep.match_step_ok.
 Print Assumptions MatchRun.match_run_ok.
+From AizelinMatching Require Import InsertImpl CancelImpl InsertStep CancelStep.
+Print Assumptions InsertImpl.iiter_insert.
+Print Assumptions InsertStep.ins_step_ok.
+Print Assumptions InsertStep.ins_put_ok.
+Print Assumptions InsertStep.ins_run_ok.
+Print Assumptions CancelImpl.cancel_model.
+Print Assumptions CancelStep.cx_copy_ok.
+Print Assumptions CancelStep.cx_step_ok.
+Print Assumptions CancelStep.cx_run_ok.
