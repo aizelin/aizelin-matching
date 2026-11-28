@@ -218,3 +218,6 @@ Proof.
   intros H. change (Zmod.of_Z (2 ^ 32) 0) with (W 0). rewrite (W_eqb k 0 H) by (cbn; lia).
   destruct k; vm_compute; split; intros; congruence.
 Qed.
+
+Lemma insert_length R o l : length (insert R o l) = S (length l).
+Proof. induction l as [|h t IH]; cbn; [reflexivity|]. destruct (R (oprice h) (oprice o)); cbn; [rewrite IH|]; reflexivity. Qed.

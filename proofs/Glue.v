@@ -249,7 +249,55 @@ Section WithParameters.
         seprewrite_in wa4 Hm'.
         repeat straightline.
         hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv3.
-        { Show. admit. }
+        { (* reste non nul : pose du reliquat *)
+          set (mr := match_ (cross_of isb p) i q O) in *.
+          assert (Hmq : Z.of_nat (mq mr) < 2 ^ 32).
+          { destruct (match_conserve (cross_of isb p) i O q) as [Hc _]. subst mr.
+            match goal with Hq : Z.of_nat q < 2 ^ 32 |- _ => change (2 ^ 32)%Z with 4294967296%Z in *; lia end. }
+          assert (Hnz : mq mr <> 0%nat).
+          { repeat (match goal with y := _ |- _ => progress (unfold y in Hv3) end).
+            apply ub_iff in Hv3. unfold mr in *. change (Zmod.of_Z (2 ^ 32) 0) with (W 0) in Hv3.
+            rewrite (W_eqb (mq (match_ (cross_of isb p) i q O)) 0 Hmq ltac:(cbn; lia)) in Hv3.
+            destruct (Nat.eqb (mq (match_ (cross_of isb p) i q O)) 0) eqn:E; vm_compute in Hv3; [discriminate|].
+            apply Nat.eqb_neq in E. exact E. }
+          repeat straightline.
+          match goal with Hx : sep _ _ _ |- _ => rename Hx into Hc end.
+          change (flat_o (g :: SS1)) with (enc_o g ++ flat_o SS1) in Hc.
+          seprewrite_in (wa_app (Zmod.add same (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev L)))))) (enc_o g) (flat_o SS1)) Hc.
+          straightline_call.
+          { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))).
+            - coqutil.Map.SeparationLogic.seprewrite (wa_app same (flat_o (rev L)) (enc_o g)).
+              coqutil.Map.SeparationLogic.seprewrite wa1. wa_goal.
+              repeat (match goal with y := _ |- _ => subst y end). ecancel_assumption.
+            - reflexivity.
+            - reflexivity.
+            - reflexivity.
+            - reflexivity.
+            - reflexivity.
+            - assumption.
+            - assumption.
+            - assumption. }
+          intros (-> & -> & (kk4 & ->) & x' & y' & Hm5).
+          seprewrite_in wa1 Hm5. seprewrite_in (wa2 tmp x' y') Hm5.
+          repeat straightline.
+          split; [close_trace|].
+          rewrite Hlb. unfold limr. rewrite RJ. fold mr.
+          assert (Hn0 : Nat.eqb (mq mr) 0 = false) by (apply Nat.eqb_neq; exact Hnz).
+          rewrite Hn0. cbn [fst snd].
+          eexists SS1, OS', pad', _, _, _, _.
+          split; [|split; [rewrite insert_length; cbn in *; lia|unfold mr in *; lia]].
+          assert (Eadr : Zmod.add (Zmod.add same (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev L))))))
+                                  (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (enc_o g))))
+                          = Zmod.add same (bits.of_Z 32 (4 * Z.of_nat (3 * S (Datatypes.length L))))).
+          { rewrite addr_add. f_equal. f_equal. rewrite flat_o_length, length_rev. cbn [Datatypes.length enc_o]. lia. }
+          rewrite Eadr in Hm5.
+          rewrite flat_o_app.
+          coqutil.Map.SeparationLogic.seprewrite (wa_app same (flat_o (rev (insert (Rof isb) {| oid := i; oprice := p; oqty := mq mr |} L))) (flat_o SS1)).
+          rewrite flat_o_length, length_rev, insert_length.
+          coqutil.Map.SeparationLogic.seprewrite (wa1 nsp (W (S (Datatypes.length L)))).
+          wa_goal. repeat (match goal with y := _ |- _ => subst y end).
+          change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *.
+          ecancel_assumption. }
         { (* reste nul *)
           set (mr := match_ (cross_of isb p) i q O) in *.
           assert (Hmq : Z.of_nat (mq mr) < 2 ^ 32).
@@ -283,5 +331,5 @@ Section WithParameters.
       wa_goal. repeat (match goal with y := _ |- _ => subst y end).
       change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. change (W 2) with (Zmod.of_Z (2 ^ 32) 2) in *.
       Show. ecancel_assumption.
-  Admitted.
+  Qed.
 End WithParameters.
