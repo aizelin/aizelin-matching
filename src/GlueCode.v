@@ -92,3 +92,25 @@ Definition cancel := func! (bids, nbp, asks, nap, tmp, res, id) {
   store4(res + $8, q1 + q2);
   store4(res + $12, $0)
 }.
+
+(** Pas complet. kind : 0 limit, 1 market, 2 cancel ; side : 1 achat, 0 vente.
+    Achat : le reliquat se pose dans [bids], le côté consommé est [asks] ; vente : l'inverse. *)
+Definition book_step := func! (bids, nbp, asks, nap, out, tmp, res, kind, side, id, price, qty, cap) {
+  if (kind == $0) {
+    if (side == $0) {
+      limit(asks, nap, bids, nbp, out, tmp, res, id, price, qty, side, cap)
+    } else {
+      limit(bids, nbp, asks, nap, out, tmp, res, id, price, qty, side, cap)
+    }
+  } else {
+    if (kind == $1) {
+      if (side == $0) {
+        market(bids, nbp, out, tmp, res, id, qty, side)
+      } else {
+        market(asks, nap, out, tmp, res, id, qty, side)
+      }
+    } else {
+      cancel(bids, nbp, asks, nap, tmp, res, id)
+    }
+  }
+}.

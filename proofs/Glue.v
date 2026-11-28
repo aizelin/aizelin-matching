@@ -9,19 +9,13 @@ Require Import coqutil.Word.Bitwidth coqutil.Word.Properties coqutil.Byte.
 From Stdlib Require Import Zmod.Bits.
 From Stdlib Require Import List ZArith Lia String Classes.RelationClasses Bool.
 Import ListNotations.
-From AizelinMatching Require Import Matching MatchingImpl InsertImpl CancelImpl MatchCode GlueCode MemOrd Tactics Loop MatchStep MatchRun InsertStep CancelStep HasId.
+From AizelinMatching Require Import Matching MatchingImpl InsertImpl CancelImpl MatchCode GlueCode MemOrd Tactics Loop MatchStep MatchRun InsertStep CancelStep HasId GlueSpec.
 Local Open Scope Z_scope. Local Open Scope string_scope. Local Open Scope list_scope.
 
 Local Notation word := (bits 32).
 
 Lemma hasf_rev i l : hasf i (rev l) = hasf i l.
 Proof. unfold hasf. induction l as [|h t IH]; cbn; [reflexivity|]. rewrite existsb_app, IH. cbn. rewrite orb_false_r, orb_comm. reflexivity. Qed.
-
-(** Spécification fonctionnelle de l'ordre limit, côté [same] (reliquat) et côté [opp] (consommé). *)
-Definition limr (isb : bool) (L O : list ord) (i p q : nat) : list ord * list ord * list trade * nat * nat :=
-  if (Nat.eqb q 0 || hasf i L || hasf i O)%bool then (L, O, [], 0%nat, q)
-  else let r := match_ (cross_of isb p) i q O in
-       ((if Nat.eqb (mq r) 0 then L else insert (Rof isb) (mkord i p (mq r)) L), mopp r, mts r, mq r, 0%nat).
 
 Section WithParameters.
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
@@ -504,5 +498,184 @@ Section WithParameters.
     wa_goal. repeat (match goal with yy := _ |- _ => subst yy end).
     rewrite W_add. change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *.
     match goal with Hx : sep _ _ _ |- _ => seprewrite_in (wa2 tmp w0 w1) Hx end. ecancel_assumption.
+  Qed.
+
+  Global Instance spec_of_book_step : spec_of "book_step" :=
+    fnspec! "book_step" bids_p nbp asks_p nap out tmp res kind side id price qty cap /
+      (b : book) (SB SA : list ord) (pad : list (word * word * word * word)) (x0 x1 x2 x3 r0 r1 r2 r3 : word)
+      (e : event) (capn : nat) R,
+    { requires k tr m := m =* wa bids_p (flat_o ((rev (bids b) ++ SB)%list)) * wa nbp [W (List.length (bids b))] *
+                           wa asks_p (flat_o ((rev (asks b) ++ SA)%list)) * wa nap [W (List.length (asks b))] *
+                           wa out (flatw pad) * wa tmp [x0; x1; x2; x3] * wa res [r0; r1; r2; r3] * R /\
+        kind = W (ev_kind e) /\ side = W (b2n (ev_buy e)) /\ id = W (ev_id e) /\ price = W (ev_price e) /\
+        qty = W (ev_qty e) /\ cap = W capn /\
+        Inv b /\ Forall ord_ok (bids b) /\ Forall ord_ok (asks b) /\
+        (List.length (bids b) + List.length SB = capn)%nat /\ (List.length (asks b) + List.length SA = capn)%nat /\
+        Z.of_nat (List.length (bids b)) < 2 ^ 32 /\ Z.of_nat (List.length (asks b)) < 2 ^ 32 /\ Z.of_nat capn < 2 ^ 32 /\
+        Z.of_nat (ev_id e) < 2 ^ 32 /\ Z.of_nat (ev_price e) < 2 ^ 32 /\ Z.of_nat (ev_qty e) < 2 ^ 32 /\
+        room b capn e /\ (List.length (bids b) < List.length pad)%nat /\ (List.length (asks b) < List.length pad)%nat;
+      ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
+        exists SB' SA' pad' y0 y1 y2 y3,
+          M =* wa bids_p (flat_o ((rev (bids (rbook (step b e))) ++ SB')%list)) * wa nbp [W (List.length (bids (rbook (step b e))))] *
+               wa asks_p (flat_o ((rev (asks (rbook (step b e))) ++ SA')%list)) * wa nap [W (List.length (asks (rbook (step b e))))] *
+               wa out ((flat_t (rtrades (step b e)) ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
+               wa res [W (List.length (rtrades (step b e))); W (rrested (step b e)); W (rdropped (step b e)); bits.of_Z 32 0] * R /\
+          (List.length (rtrades (step b e)) + List.length pad' = List.length pad)%nat }.
+
+  Lemma book_step_ok : program_logic_goal_for_function! book_step.
+  Proof.
+    repeat straightline.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
+    destruct e as [[|] ie pe qe|[|] ie qe|ie]; cbn [ev_kind ev_buy ev_id ev_price ev_qty room] in *.
+    - (* limit achat *)
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2.
+      { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end). vm_compute in Hv2. congruence. }
+      repeat straightline.
+      straightline_call.
+      { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _))))))))))))))).
+        - ecancel_assumption.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption. }
+      intros (-> & -> & (kk & ->) & Hpost).
+      assert (Hlb : Nat.ltb (Datatypes.length (bids b)) capn = true) by (apply Nat.ltb_lt; assumption).
+      rewrite Hlb in Hpost.
+      rewrite step_limit_buy.
+      destruct (limr true (bids b) (asks b) ie pe qe) as [[[[L' O'] ts] rest] drop] eqn:El.
+      destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2).
+      repeat straightline.
+      split; [close_trace|].
+      cbn [rbook rtrades rrested rdropped bids asks].
+      exists SS', OS', pad', y0, y1, y2, y3.
+      split; [ecancel_assumption|exact Hc2].
+    - (* limit vente *)
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2.
+      2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end). vm_compute in Hv2. congruence. }
+      repeat straightline.
+      straightline_call.
+      { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _))))))))))))))).
+        - ecancel_assumption.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption. }
+      intros (-> & -> & (kk & ->) & Hpost).
+      assert (Hlb : Nat.ltb (Datatypes.length (asks b)) capn = true) by (apply Nat.ltb_lt; assumption).
+      rewrite Hlb in Hpost.
+      rewrite step_limit_sell.
+      destruct (limr false (asks b) (bids b) ie pe qe) as [[[[L' O'] ts] rest] drop] eqn:El.
+      destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2).
+      repeat straightline.
+      split; [close_trace|].
+      cbn [rbook rtrades rrested rdropped bids asks].
+      exists OS', SS', pad', y0, y1, y2, y3.
+      split; [ecancel_assumption|exact Hc2].
+    - (* marché achat *)
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv1.
+      2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv1) end). vm_compute in Hv1. congruence. }
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2.
+      { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end). vm_compute in Hv2. congruence. }
+      repeat straightline.
+      straightline_call.
+      { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))).
+        - ecancel_assumption.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption. }
+      intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2).
+      repeat straightline.
+      split; [close_trace|].
+      rewrite step_market_buy.
+      cbn [rbook rtrades rrested rdropped bids asks].
+      exists SB, OS', pad', y0, y1, y2, y3.
+      change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [ecancel_assumption|exact Hc2].
+    - (* marché vente *)
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv1.
+      2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv1) end). vm_compute in Hv1. congruence. }
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2.
+      2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end). vm_compute in Hv2. congruence. }
+      repeat straightline.
+      straightline_call.
+      { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))).
+        - ecancel_assumption.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption. }
+      intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2).
+      repeat straightline.
+      split; [close_trace|].
+      rewrite step_market_sell.
+      cbn [rbook rtrades rrested rdropped bids asks].
+      exists OS', SA, pad', y0, y1, y2, y3.
+      change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [ecancel_assumption|exact Hc2].
+    - (* annulation *)
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv1.
+      { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv1) end). vm_compute in Hv1. congruence. }
+      repeat straightline.
+      match goal with Hx : sep _ _ _ |- _ => seprewrite_in (wa4 tmp x0 x1 x2 x3) Hx end.
+      straightline_call.
+      { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))).
+        - coqutil.Map.SeparationLogic.seprewrite wa2. ecancel_assumption.
+        - reflexivity.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - exact (inv_nb b ltac:(assumption)).
+        - exact (inv_na b ltac:(assumption)). }
+      intros (-> & -> & (kk & ->) & SS' & SA' & z0 & z1 & Hm' & Hc1 & Hc2).
+      repeat straightline.
+      split; [close_trace|].
+      rewrite step_cancel. cbn [rbook rtrades rrested rdropped bids asks].
+      eexists SS', SA', pad, z0, z1, x2, x3.
+      split; [|cbn; lia].
+      seprewrite_in wa2 Hm'.
+      change (flat_t []) with (@nil word). cbn [List.app].
+      change (W 0) with (Zmod.of_Z (2 ^ 32) 0). change (W (Datatypes.length (@nil trade))) with (Zmod.of_Z (2 ^ 32) 0). cbn [rrested rdropped]. coqutil.Map.SeparationLogic.seprewrite (wa4 tmp z0 z1 x2 x3).
+      ecancel_assumption.
   Qed.
 End WithParameters.

@@ -18,3 +18,12 @@ Print Assumptions CancelStep.cx_run_ok.
 From AizelinMatching Require Import HasId.
 Print Assumptions HasId.has_step_ok.
 Print Assumptions HasId.has_run_ok.
+From AizelinMatching Require Import GlueSpec Glue.
+Print Assumptions Glue.lim_check_ok.
+Print Assumptions Glue.lim_match_ok.
+Print Assumptions Glue.lim_rest_ok.
+Print Assumptions Glue.limit_ok.
+Print Assumptions Glue.market_ok.
+Print Assumptions Glue.cancel_side_ok.
+Print Assumptions Glue.cancel_ok.
+Print Assumptions Glue.book_step_ok.
