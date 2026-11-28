@@ -27,3 +27,5 @@ Print Assumptions Glue.market_ok.
 Print Assumptions Glue.cancel_side_ok.
 Print Assumptions Glue.cancel_ok.
 Print Assumptions Glue.book_step_ok.
+From AizelinMatching Require Import RunPure Run.
+Print Assumptions Run.book_run_ok.

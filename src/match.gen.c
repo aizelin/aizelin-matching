@@ -119,6 +119,7 @@ static void market(br_word_t opp, br_word_t nop, br_word_t out, br_word_t tmp, b
 static br_word_t cancel_side(br_word_t a, br_word_t np, br_word_t tmp, br_word_t id);
 static void cancel(br_word_t bids, br_word_t nbp, br_word_t asks, br_word_t nap, br_word_t tmp, br_word_t res, br_word_t id);
 static void book_step(br_word_t bk, br_word_t kind, br_word_t side, br_word_t id, br_word_t price, br_word_t qty, br_word_t cap);
+static void book_run(br_word_t bk, br_word_t ev, br_word_t n, br_word_t cap);
 
 void ms_stop(br_word_t st) {
   _br_store4(st+8, (br_word_t)1);
@@ -442,5 +443,16 @@ static void book_step(br_word_t bk, br_word_t kind, br_word_t side, br_word_t id
     } else {
       cancel(pb, pnb, pa, pna, pt, pr, id);
     }
+  }
+}
+
+static void book_run(br_word_t bk, br_word_t ev, br_word_t n, br_word_t cap) {
+  br_word_t t;
+  t = (br_word_t)0;
+  while ((br_word_t)(t<n)) {
+    book_step(bk, _br_load4(ev+(t*20)), _br_load4((ev+(t*20))+4), _br_load4((ev+(t*20))+8), _br_load4((ev+(t*20))+12), _br_load4((ev+(t*20))+16), cap);
+    _br_store4(bk+16, (_br_load4(bk+16))+((_br_load4(_br_load4(bk+24)))*16));
+    _br_store4((bk+28)+16, _br_load4(bk+16));
+    t = t+1;
   }
 }

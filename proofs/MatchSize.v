@@ -11,7 +11,7 @@ Require Import riscv.Utility.Utility riscv.Utility.Encode coqutil.Map.SortedList
 Require Import compiler.MemoryLayout compiler.StringNameGen riscv.Utility.InstructionCoercions.
 Require Import riscv.Platform.MetricRiscvMachine riscv.Spec.LeakageOfInstr.
 Require Import compiler.MMIO bedrock2.FE310CSemantics coqutil.Map.SortedListZ.
-From AizelinMatching Require Import MatchCode GlueCode.
+From AizelinMatching Require Import MatchCode GlueCode RunCode.
 
 Open Scope Z_scope. Open Scope string_scope. Open Scope ilist_scope.
 
@@ -28,7 +28,7 @@ Local Instance RV32I_bitwidth: FlatToRiscvCommon.bitwidth_iset 32 RV32IM := eq_r
 
 
 
-Definition fs_match := &[,ms_stop; ms_full; ms_part; match_step; match_run; ins_stop; ins_move; ins_step; ins_put; ins_run; cx_copy; cx_step; cx_run; has_step; has_run; lim_check; lim_match; lim_rest; limit; market; cancel_side; cancel; book_step].
+Definition fs_match := &[,ms_stop; ms_full; ms_part; match_step; match_run; ins_stop; ins_move; ins_step; ins_put; ins_run; cx_copy; cx_step; cx_run; has_step; has_run; lim_check; lim_match; lim_rest; limit; market; cancel_side; cancel; book_step; book_run].
 Definition instrs_match :=
   match (compile compile_ext_call fs_match) with Success (instrs, _, _) => instrs | _ => nil end.
 Definition finfo_match :=
