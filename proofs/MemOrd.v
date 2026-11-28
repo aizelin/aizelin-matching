@@ -190,3 +190,7 @@ Proof.
   intros H. change (Zmod.of_Z (2 ^ 32) 0) with (W 0). rewrite (W_eqb k 0 H) by (cbn; lia).
   destruct k; vm_compute; split; intros; congruence.
 Qed.
+
+Lemma put_addr0 (a : word) r :
+  Zmod.add a (Zmod.mul (W (r + 0)) (bits.of_Z 32 12)) = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (3 * r))).
+Proof. rewrite Nat.add_0_r. apply put_addr. Qed.

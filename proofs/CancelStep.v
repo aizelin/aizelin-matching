@@ -48,4 +48,77 @@ Section WithParameters.
     wa_goal. repeat (match goal with x := _ |- _ => subst x end).
     ecancel_assumption.
   Qed.
+
+  Global Instance spec_of_cx_step : spec_of "cx_step" :=
+    fnspec! "cx_step" a st id t /
+      (D r : list ord) (x g : ord) (fd : bool) (q i : nat) R,
+    { requires k tr m := m =* wa a ((flat_o D ++ (hcell fd g ++ (enc_o x ++ flat_o r)))%list) * wa st [W (b2n fd); W q] * R /\
+        id = W i /\ t = W (List.length D + b2n fd) /\ ord_ok x /\ Z.of_nat i < 2 ^ 32;
+      ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
+        exists g', M =* wa a ((flat_o (cd (cstep i (mkcst D (x :: r) fd q))) ++
+                              (hcell (cf (cstep i (mkcst D (x :: r) fd q))) g' ++ flat_o (cr (cstep i (mkcst D (x :: r) fd q)))))%list) *
+                       wa st [W (b2n (cf (cstep i (mkcst D (x :: r) fd q)))); W (cq (cstep i (mkcst D (x :: r) fd q)))] * R }.
+
+  Lemma cx_step_ok : program_logic_goal_for_function! cx_step.
+  Proof.
+    repeat straightline.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
+    unfold hcell in Hm. destruct fd; cbn [b2n] in *.
+    - (* déjà trouvé : recopie *)
+      seprewrite_in wa2 Hm.
+      repeat straightline.
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      + exfalso. apply Hv. repeat (match goal with x := _ |- _ => progress (unfold x) end). vm_compute. reflexivity.
+      + repeat straightline.
+        straightline_call.
+        { refine (conj _ _).
+          - ecancel_assumption.
+          - repeat (match goal with x := _ |- _ => progress (unfold x) end). rewrite Nat.add_1_r. reflexivity. }
+        intros (-> & -> & (kk & ->) & Hm').
+        repeat straightline.
+        split; [close_trace|].
+        exists x. unfold cstep. cbn [cr cd cf cq]. unfold hcell.
+        rewrite flat_o_app. change (flat_o [x]) with (enc_o x ++ []). rewrite app_nil_r.
+        cbn [Datatypes.length b2n]. wa_goal. rewrite <- app_assoc. ecancel_assumption.
+    - (* pas encore trouvé *)
+      cbn [hcell List.app] in Hm.
+      seprewrite_in wa2 Hm.
+      repeat straightline.
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      2: { exfalso. repeat (match goal with x := _ |- _ => progress (unfold x in Hv) end). vm_compute in Hv. discriminate. }
+      clear Hv.
+      assert (Hx : ord_ok x) by assumption. destruct Hx as (Hx1 & Hx2 & Hx3).
+      seprewrite_in (wa_app a (flat_o D) (enc_o x ++ flat_o r)) Hm.
+      seprewrite_in (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o D))))) (enc_o x) (flat_o r)) Hm.
+      rewrite flat_o_length in Hm. rewrite <- (put_addr0 a (Datatypes.length D)) in Hm.
+      change (enc_o x) with [W (oid x); W (oprice x); W (oqty x)] in Hm. seprewrite_in wa3 Hm.
+      repeat straightline.
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2.
+      + (* trouvé maintenant *)
+        repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end).
+        apply ub_iff in Hv2. rewrite (W_eqb (oid x) i Hx1 ltac:(assumption)) in Hv2. apply Nat.eqb_eq in Hv2.
+        repeat straightline.
+        split; [close_trace|].
+        exists x. unfold cstep. cbn [cr cd cf cq]. rewrite (proj2 (Nat.eqb_eq _ _) Hv2). cbn [hcell cd cr cf cq b2n].
+        coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o D) (enc_o x ++ flat_o r)).
+        coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o D))))) (enc_o x) (flat_o r)).
+        rewrite flat_o_length. rewrite <- (put_addr0 a (Datatypes.length D)).
+        change (enc_o x) with [W (oid x); W (oprice x); W (oqty x)]. wa_goal.
+        repeat (match goal with y := _ |- _ => subst y end). cbn [List.length Z.of_nat Pos.of_succ_nat Pos.succ] in *.
+        change (W 1) with (Zmod.of_Z (2 ^ 32) 1) in *.
+        ecancel_assumption.
+      + (* autre *)
+        repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end).
+        apply ub_iff0 in Hv2. rewrite (W_eqb (oid x) i Hx1 ltac:(assumption)) in Hv2. apply Nat.eqb_neq in Hv2.
+        repeat straightline.
+        split; [close_trace|].
+        exists g. unfold cstep. cbn [cr cd cf cq]. rewrite (proj2 (Nat.eqb_neq _ _) Hv2). cbn [hcell cd cr cf cq b2n].
+        rewrite flat_o_app. change (flat_o [x]) with (enc_o x ++ []). rewrite app_nil_r. cbn [List.app]. rewrite <- app_assoc.
+        coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o D) (enc_o x ++ flat_o r)).
+        coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o D))))) (enc_o x) (flat_o r)).
+        rewrite flat_o_length. rewrite <- (put_addr0 a (Datatypes.length D)).
+        change (enc_o x) with [W (oid x); W (oprice x); W (oqty x)]. wa_goal.
+        repeat (match goal with y := _ |- _ => subst y end). cbn [List.length Z.of_nat Pos.of_succ_nat Pos.succ] in *.
+        ecancel_assumption.
+  Qed.
 End WithParameters.
