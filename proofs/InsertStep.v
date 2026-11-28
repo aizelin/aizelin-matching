@@ -58,6 +58,127 @@ Section WithParameters.
     rewrite flat_o_length, length_rev.
     rewrite <- (ins_addr a (Datatypes.length Pr')).
     cbn [List.length Z.of_nat Pos.of_succ_nat Pos.succ].
-    rewrite W_pred. change (4 * 3)%Z with 12%Z. wa_goal. repeat (match goal with x := _ |- _ => subst x end). rewrite W_pred in *. ecancel_assumption.
+    rewrite W_pred. change (4 * 3)%Z with 12%Z. wa_goal. repeat (match goal with x := _ |- _ => subst x end). rewrite W_pred in *. try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption.
+  Qed.
+
+  Global Instance spec_of_ins_step : spec_of "ins_step" :=
+    fnspec! "ins_step" a st op bid /
+      (s : ist) (g o : ord) (S : list ord) (isb : bool) R,
+    { requires k t m := m =* wa a ((flat_o (rev (ipr s)) ++ (enc_o g ++ flat_o (isf s)))%list) *
+                           wa st [W (List.length (ipr s)); W (b2n (idone s))] * R /\
+        op = W (oprice o) /\ bid = W (b2n isb) /\ Z.of_nat (oprice o) < 2 ^ 32 /\
+        Z.of_nat (List.length (ipr s)) < 2 ^ 32 /\ Forall ord_ok (ipr s);
+      ensures K T M := T = t /\ (exists k', K = k' ++ k) /\
+        exists g', M =* wa a ((flat_o (rev (ipr (istep (Rof isb) o s))) ++ (enc_o g' ++ flat_o (isf (istep (Rof isb) o s))))%list) *
+                       wa st [W (List.length (ipr (istep (Rof isb) o s))); W (b2n (idone (istep (Rof isb) o s)))] * R }.
+
+  Lemma ins_step_ok : program_logic_goal_for_function! ins_step.
+  Proof.
+    repeat straightline.
+    destruct s as [Pr Sf dn]. cbn [ipr isf idone] in *.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
+    seprewrite_in wa2 Hm.
+    repeat straightline.
+    hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+    - destruct dn eqn:Hd; [exfalso; apply Hv; unfold v; vm_compute; reflexivity|]. clear Hv.
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+      + unfold i in Hv. apply eq0_ub in Hv; [|assumption].
+        destruct Pr as [|h tl]; [|cbn in Hv; discriminate].
+        repeat straightline.
+        straightline_call.
+        { wa_goal. try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption. }
+        intros (-> & -> & (kk & ->) & Hm'). repeat straightline.
+        split; [close_trace|].
+        exists g. unfold istep. cbn [idone ipr isf]. cbn [List.length rev flat_o flat_map List.app].
+        cbn [List.length rev flat_o flat_map List.app b2n] in *.
+        try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption.
+      + destruct Pr as [|h tl]; [exfalso; unfold i in Hv; vm_compute in Hv; discriminate|].
+        assert (Hh : ord_ok h) by (inversion H7; assumption).
+        destruct Hh as (Hh1 & Hh2 & Hh3).
+        change (Datatypes.length (h :: tl)) with (S (Datatypes.length tl)) in *.
+        rewrite flat_o_rev_cons2 in Hm.
+        seprewrite_in (wa_app a (flat_o (rev tl)) (enc_o h ++ (enc_o g ++ flat_o Sf))) Hm.
+        seprewrite_in (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o (rev tl)))))) (enc_o h) (enc_o g ++ flat_o Sf)) Hm.
+        rewrite flat_o_length, length_rev in Hm.
+        rewrite <- (ins_addr a (Datatypes.length tl)) in Hm.
+        change (enc_o h) with [W (oid h); W (oprice h); W (oqty h)] in Hm.
+        seprewrite_in wa3 Hm.
+        repeat straightline.
+        destruct isb eqn:Hb.
+        { hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2.
+          { exfalso. unfold bid in Hv2. vm_compute in Hv2. congruence. }
+            repeat straightline.
+            hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv3.
+            - unfold c, pr, op in Hv3. apply (not_ltb_iff (oprice h) (oprice o) Hh2 H5) in Hv3.
+              assert (HR : Rof true (oprice h) (oprice o) = true) by exact Hv3.
+              repeat straightline.
+              straightline_call.
+              { cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *.
+                coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev tl)) (enc_o h ++ (enc_o g ++ flat_o Sf))).
+                coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o (rev tl)))))) (enc_o h) (enc_o g ++ flat_o Sf)).
+                rewrite flat_o_length, length_rev. rewrite <- (ins_addr a (Datatypes.length tl)).
+                change (enc_o h) with [W (oid h); W (oprice h); W (oqty h)]. wa_goal. repeat (match goal with x := _ |- _ => subst x end). try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; ecancel_assumption. }
+              intros (-> & -> & (kk & ->) & Hm'). repeat straightline.
+              split; [close_trace|].
+              exists h. unfold istep. cbn [idone ipr isf]. rewrite HR. cbn [ipr isf idone List.length].
+              change (flat_o (h :: Sf)) with (enc_o h ++ flat_o Sf).
+              cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption.
+            - assert (HR : Rof true (oprice h) (oprice o) = false).
+              { destruct (Rof true (oprice h) (oprice o)) eqn:E; [exfalso|reflexivity].
+                unfold c, pr, op in Hv3. apply (proj2 (not_ltb_iff (oprice h) (oprice o) Hh2 H5)) in E. congruence. }
+              repeat straightline.
+              straightline_call.
+              { wa_goal. cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption. }
+              intros (-> & -> & (kk & ->) & Hm'). repeat straightline.
+              split; [close_trace|].
+              seprewrite_in wa2 Hm'.
+              exists g. unfold istep. cbn [idone ipr isf]. rewrite HR. cbn [ipr isf idone List.length].
+              cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *.
+              rewrite flat_o_rev_cons2. change (enc_o h) with [W (oid h); W (oprice h); W (oqty h)].
+              coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev tl)) ([W (oid h); W (oprice h); W (oqty h)] ++ (enc_o g ++ flat_o Sf))).
+              coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o (rev tl)))))) [W (oid h); W (oprice h); W (oqty h)] (enc_o g ++ flat_o Sf)).
+              rewrite flat_o_length, length_rev. rewrite <- (ins_addr a (Datatypes.length tl)).
+              wa_goal. repeat (match goal with x := _ |- _ => subst x end). cbn [List.length]. unfold b2n.
+              cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption.
+        }
+        { hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2; [|exfalso; unfold bid in Hv2; vm_compute in Hv2; congruence].
+            repeat straightline.
+            hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv3.
+            - unfold c, pr, op in Hv3. apply (not_ltb_iff (oprice o) (oprice h) H5 Hh2) in Hv3.
+              assert (HR : Rof false (oprice h) (oprice o) = true) by exact Hv3.
+              repeat straightline.
+              straightline_call.
+              { cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *.
+                coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev tl)) (enc_o h ++ (enc_o g ++ flat_o Sf))).
+                coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o (rev tl)))))) (enc_o h) (enc_o g ++ flat_o Sf)).
+                rewrite flat_o_length, length_rev. rewrite <- (ins_addr a (Datatypes.length tl)).
+                change (enc_o h) with [W (oid h); W (oprice h); W (oqty h)]. wa_goal. repeat (match goal with x := _ |- _ => subst x end). cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption. }
+              intros (-> & -> & (kk & ->) & Hm'). repeat straightline.
+              split; [close_trace|].
+              exists h. unfold istep. cbn [idone ipr isf]. rewrite HR. cbn [ipr isf idone List.length].
+              change (flat_o (h :: Sf)) with (enc_o h ++ flat_o Sf).
+              cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption.
+            - assert (HR : Rof false (oprice h) (oprice o) = false).
+              { destruct (Rof false (oprice h) (oprice o)) eqn:E; [exfalso|reflexivity].
+                unfold c, pr, op in Hv3. apply (proj2 (not_ltb_iff (oprice o) (oprice h) H5 Hh2)) in E. congruence. }
+              repeat straightline.
+              straightline_call.
+              { wa_goal. cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption. }
+              intros (-> & -> & (kk & ->) & Hm'). repeat straightline.
+              split; [close_trace|].
+              seprewrite_in wa2 Hm'.
+              exists g. unfold istep. cbn [idone ipr isf]. rewrite HR. cbn [ipr isf idone List.length].
+              cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *.
+              rewrite flat_o_rev_cons2. change (enc_o h) with [W (oid h); W (oprice h); W (oqty h)].
+              coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev tl)) ([W (oid h); W (oprice h); W (oqty h)] ++ (enc_o g ++ flat_o Sf))).
+              coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (List.length (flat_o (rev tl)))))) [W (oid h); W (oprice h); W (oqty h)] (enc_o g ++ flat_o Sf)).
+              rewrite flat_o_length, length_rev. rewrite <- (ins_addr a (Datatypes.length tl)).
+              wa_goal. repeat (match goal with x := _ |- _ => subst x end). cbn [List.length]. unfold b2n.
+              cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption.
+        }
+    - destruct dn eqn:Hd.
+      + repeat straightline. split; [close_trace|]. exists g.
+        unfold istep. cbn [idone ipr isf]. wa_goal. cbn [Datatypes.length Z.of_nat Pos.of_succ_nat Pos.succ] in *; try change (W 1) with (Zmod.of_Z (2 ^ 32) 1); ecancel_assumption.
+      + exfalso. unfold v in Hv. vm_compute in Hv. discriminate.
   Qed.
 End WithParameters.

@@ -183,3 +183,10 @@ Proof. unfold W. rewrite Nat2Z.inj_succ. ZnWords. Qed.
 Definition Rof (isb : bool) : nat -> nat -> bool := if isb then Rbid else Rask.
 Lemma flat_o_rev_cons2 h t X : (flat_o (rev (h :: t)) ++ X)%list = (flat_o (rev t) ++ (enc_o h ++ X))%list.
 Proof. unfold flat_o. cbn [rev]. rewrite flat_map_app. cbn [flat_map]. rewrite app_nil_r, <- app_assoc. reflexivity. Qed.
+
+Lemma eq0_ub (k : nat) : (Z.of_nat k < 2 ^ 32)%Z ->
+  (Zmod.unsigned (if Zmod.eqb (W k) (Zmod.of_Z (2 ^ 32) 0) then (1%Zmod : word) else (0%Zmod : word)) <> 0 <-> k = 0%nat)%Z.
+Proof.
+  intros H. change (Zmod.of_Z (2 ^ 32) 0) with (W 0). rewrite (W_eqb k 0 H) by (cbn; lia).
+  destruct k; vm_compute; split; intros; congruence.
+Qed.
