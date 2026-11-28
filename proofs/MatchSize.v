@@ -40,3 +40,7 @@ Definition req_stack_match :=
 Eval vm_compute in (List.length instrs_match).
 Eval vm_compute in req_stack_match.
 Eval vm_compute in finfo_match.
+
+(** Octets du binaire (instructions encodées, un mot par instruction) et offsets des fonctions, pour l'exécution sur le RTL. *)
+Redirect "match-code" Eval vm_compute in (List.map (fun i => Encode.encode i) instrs_match).
+Redirect "match-finfo" Eval vm_compute in finfo_match.

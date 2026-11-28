@@ -57,7 +57,8 @@ def step(kind, side, i, p, q):
     return [], 0, dropped, 0
 
 next_id = 1
-for ev in range(4000):
+import sys
+for ev in range(int(sys.argv[1]) if len(sys.argv) > 1 else 4000):
     k = rnd(100); side = rnd(2); price = 95 + rnd(11); qty = 1 + rnd(20); r10 = rnd(10); rid = rnd(next_id)
     kind = 0 if k < 55 else (1 if k < 75 else 2)
     if kind == 2:
