@@ -75,11 +75,6 @@ Section Mem3.
   Qed.
 End Mem3.
 
-Ltac wa_goal :=
-  repeat (match goal with
-  | |- context [wa ?a [?w0; ?w1; ?w2; ?w3]] => coqutil.Map.SeparationLogic.seprewrite (wa4 a w0 w1 w2 w3)
-  | |- context [wa ?a [?w0; ?w1; ?w2]] => coqutil.Map.SeparationLogic.seprewrite (wa3 a w0 w1 w2)
-  end).
 
 Definition flatw (l : list (word * word * word * word)) : list word :=
   flat_map (fun '(a, b, c, d) => [a; b; c; d]) l.
@@ -158,3 +153,33 @@ Lemma lt_ub_iff x y : (Z.of_nat x < 2 ^ 32)%Z -> (Z.of_nat y < 2 ^ 32)%Z ->
 Proof.
   intros Hx Hy. rewrite W_ltb by assumption. destruct (Nat.ltb x y); vm_compute; split; intros; congruence.
 Qed.
+
+Section Mem2.
+  Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
+  Local Notation "x + y" := (Zmod.add x y) : zmod_scope.
+  Local Open Scope zmod_scope.
+  Lemma wa2 (a w0 w1 : word) :
+    Lift1Prop.iff1 (wa a [w0; w1]) (sep (scalar32 a w0) (scalar32 (a + bits.of_Z 32 4) w1)).
+  Proof. unfold wa. rewrite !array_cons, array_nil. rewrite sep_emp_True_r. reflexivity. Qed.
+End Mem2.
+
+Lemma ins_addr (a : word) r :
+  Zmod.add a (Zmod.mul (Zmod.sub (W (S r)) (bits.of_Z 32 1)) (bits.of_Z 32 12)) = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (3 * r))).
+Proof. unfold W. rewrite Nat2Z.inj_succ, Nat2Z.inj_mul. ZnWords. Qed.
+Lemma put_addr (a : word) r :
+  Zmod.add a (Zmod.mul (W r) (bits.of_Z 32 12)) = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (3 * r))).
+Proof. unfold W. rewrite Nat2Z.inj_mul. ZnWords. Qed.
+
+Ltac wa_goal :=
+  repeat (match goal with
+  | |- context [wa ?a [?w0; ?w1; ?w2; ?w3]] => coqutil.Map.SeparationLogic.seprewrite (wa4 a w0 w1 w2 w3)
+  | |- context [wa ?a [?w0; ?w1; ?w2]] => coqutil.Map.SeparationLogic.seprewrite (wa3 a w0 w1 w2)
+  | |- context [wa ?a [?w0; ?w1]] => coqutil.Map.SeparationLogic.seprewrite (wa2 a w0 w1)
+  end).
+
+Lemma W_pred r : Zmod.sub (W (S r)) (bits.of_Z 32 1) = W r.
+Proof. unfold W. rewrite Nat2Z.inj_succ. ZnWords. Qed.
+
+Definition Rof (isb : bool) : nat -> nat -> bool := if isb then Rbid else Rask.
+Lemma flat_o_rev_cons2 h t X : (flat_o (rev (h :: t)) ++ X)%list = (flat_o (rev t) ++ (enc_o h ++ X))%list.
+Proof. unfold flat_o. cbn [rev]. rewrite flat_map_app. cbn [flat_map]. rewrite app_nil_r, <- app_assoc. reflexivity. Qed.

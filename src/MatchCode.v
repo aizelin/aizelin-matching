@@ -75,3 +75,59 @@ Definition match_run := func! (a, n, out, st, p, buy, tid) {
     t = t + $1
   }
 }.
+
+(** Insertion du reliquat dans un côté du carnet (tableau de n ordres et une case libre à l'indice n).
+    État [st] : 2 mots (indice du trou, drapeau d'arrêt). bid = 1 : côté des achats (prix décroissants vers l'indice n-1 : le meilleur est le plus haut). *)
+Definition ins_stop := func! (st) {
+  store4(st + $4, $1)
+}.
+
+(** Décale l'ordre d'indice i-1 vers i et descend le trou. *)
+Definition ins_move := func! (a, st) {
+  i = load4(st);
+  src = a + (i - $1) * $12;
+  dst = src + $12;
+  store4(dst, load4(src));
+  store4(dst + $4, load4(src + $4));
+  store4(dst + $8, load4(src + $8));
+  store4(st, i - $1)
+}.
+
+Definition ins_step := func! (a, st, op, bid) {
+  d = load4(st + $4);
+  i = load4(st);
+  if (d == $0) {
+    if (i == $0) {
+      ins_stop(st)
+    } else {
+      src = a + (i - $1) * $12;
+      pr = load4(src + $4);
+      if (bid == $0) { c = (op < pr) == $0 } else { c = (pr < op) == $0 };
+      if (c) {
+        ins_move(a, st)
+      } else {
+        ins_stop(st)
+      }
+    }
+  }
+}.
+
+(** Écrit l'ordre au trou. *)
+Definition ins_put := func! (a, st, id, price, qty) {
+  i = load4(st);
+  r = a + i * $12;
+  store4(r, id);
+  store4(r + $4, price);
+  store4(r + $8, qty)
+}.
+
+Definition ins_run := func! (a, n, st, id, price, qty, bid) {
+  store4(st, n);
+  store4(st + $4, $0);
+  t = $0;
+  while t < n {
+    ins_step(a, st, price, bid);
+    t = t + $1
+  };
+  ins_put(a, st, id, price, qty)
+}.
