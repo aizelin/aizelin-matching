@@ -10,7 +10,7 @@
 - **Insertion** (`spec/InsertImpl.v`, `proofs/InsertStep.v`): `ins_run` refines `insert` (`iiter_insert`); **cancellation** (`spec/CancelImpl.v`, `proofs/CancelStep.v`): `cx_run` refines `rev (rm i l)` and `rmq` under distinct ids (`cancel_model`).
 - **Theorem hypotheses**: order fields, taker quantity, prices and order count < 2^32; trade-array capacity > number of orders on the consumed side.
 - **Size** (bedrock2's proved compiler, RV32IM; `proofs/MatchSize.v`): 629 instructions = 2,516 bytes for the thirteen functions (matching, insertion, cancellation), required stack 45 words.
-- `Print Assumptions` (`proofs/MatchAssumptions.v`): "Closed under the global context" for `iter_match`, `ms_stop_ok`, `ms_full_ok`, `ms_part_ok`, `match_step_ok`, `match_run_ok`.
+- `Print Assumptions` (`proofs/MatchAssumptions.v`): "Closed under the global context" for `iter_match`, `ms_stop_ok`, `ms_full_ok`, `ms_part_ok`, `match_step_ok`, `match_run_ok`, `iiter_insert`, `ins_step_ok`, `ins_put_ok`, `ins_run_ok`, `cancel_model`, `cx_copy_ok`, `cx_step_ok`, `cx_run_ok`.
 
 ## Remaining
 - Already-present id check (`liveb`), step function (`step`: limit, market, cancel) on the book structure and its refinement theorem.

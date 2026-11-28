@@ -10,7 +10,7 @@
 - **Insertion** (`spec/InsertImpl.v`, `proofs/InsertStep.v`) : `ins_run` raffine `insert` (`iiter_insert`) ; **annulation** (`spec/CancelImpl.v`, `proofs/CancelStep.v`) : `cx_run` raffine `rev (rm i l)` et `rmq` sous identifiants distincts (`cancel_model`).
 - **Hypothèses des théorèmes** : champs d'ordre, quantité du preneur, prix et nombre d'ordres < 2^32 ; capacité du tableau d'échanges > nombre d'ordres du côté consommé.
 - **Taille** (compilateur prouvé de bedrock2, RV32IM ; `proofs/MatchSize.v`) : 629 instructions = 2 516 octets pour les treize fonctions (appariement, insertion, annulation), pile requise 45 mots.
-- `Print Assumptions` (`proofs/MatchAssumptions.v`) : « Closed under the global context » pour `iter_match`, `ms_stop_ok`, `ms_full_ok`, `ms_part_ok`, `match_step_ok`, `match_run_ok`.
+- `Print Assumptions` (`proofs/MatchAssumptions.v`) : « Closed under the global context » pour `iter_match`, `ms_stop_ok`, `ms_full_ok`, `ms_part_ok`, `match_step_ok`, `match_run_ok`, `iiter_insert`, `ins_step_ok`, `ins_put_ok`, `ins_run_ok`, `cancel_model`, `cx_copy_ok`, `cx_step_ok`, `cx_run_ok`.
 
 ## Reste
 - Contrôle d'identifiant déjà présent (`liveb`), fonction de pas (`step` : limit, market, cancel) sur la structure du carnet et théorème de raffinement de `step`.
