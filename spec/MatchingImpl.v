@@ -95,3 +95,6 @@ Proof.
 Qed.
 
 Print Assumptions iter_match.
+
+Lemma iter_S_r N cross tk s : iter (S N) cross tk s = mstep cross tk (iter N cross tk s).
+Proof. revert s. induction N as [|N IH]; intros s; [reflexivity|]. cbn [iter]. apply IH. Qed.

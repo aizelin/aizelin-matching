@@ -66,3 +66,12 @@ Definition match_step := func! (a, n, out, st, p, buy, tid) {
     }
   }
 }.
+
+(** Boucle d'appariement : n pas de [match_step] (n = nombre d'ordres du côté consommé). *)
+Definition match_run := func! (a, n, out, st, p, buy, tid) {
+  t = $0;
+  while t < n {
+    match_step(a, n, out, st, p, buy, tid);
+    t = t + $1
+  }
+}.
