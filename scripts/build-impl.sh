@@ -12,7 +12,7 @@ FF="-Q $B/bedrock2/src/bedrock2 bedrock2 -Q $B/bedrock2/src/bedrock2Examples bed
 ALL="spec/Matching spec/MatchingImpl src/MatchCode proofs/Tactics proofs/MemOrd proofs/MatchStep"
 for m in ${ONLY:-$ALL}; do
   echo "== $m"
-  ( ulimit -v 9000000; timeout 3000 rocq compile -w -deprecated-since-9.0,-deprecated-from-Coq,-notation-overridden $FF "$m.v" ) 2>&1 | grep -v "^Warning\|deprecated\|tolerat\|higher level\|level at\|custom:\|Abbreviation\|output-directory"
+  ( timeout 3000 python3 "$root/scripts/rocq-guard.py" ${GUARD_KB:-8000000} rocq compile -w -deprecated-since-9.0,-deprecated-from-Coq,-notation-overridden $FF "$m.v" ) 2>&1 | grep -v "^Warning\|deprecated\|tolerat\|higher level\|level at\|custom:\|Abbreviation\|output-directory"
   [ -f "$m.vo" ] || { echo "ECHEC $m"; exit 1; }
 done
 echo "== Admitted :"; grep -n "Admitted\|admit\." proofs/*.v src/*.v || echo aucun

@@ -1,6 +1,6 @@
 (** Représentation mémoire : listes de mots de 32 bits (tableaux de scalaires), ordres à 3 mots, échanges à 4 mots. *)
 Require Import coqutil.Map.Interface bedrock2.Map.Separation bedrock2.Map.SeparationLogic.
-Require Import bedrock2.Scalars bedrock2.Array.
+Require Import bedrock2.Scalars bedrock2.Array bedrock2.ZnWords.
 Require Import coqutil.Word.Bitwidth coqutil.Word.Properties.
 From Stdlib Require Import Zmod.Bits.
 From Stdlib Require Import List ZArith Lia.
@@ -15,7 +15,7 @@ Definition enc_o (o : ord) : list word := [W (oid o); W (oprice o); W (oqty o)].
 Definition enc_t (t : trade) : list word := [W (tk t); W (tm t); W (tp t); W (tq t)].
 Definition flat_o (l : list ord) : list word := flat_map enc_o l.
 Definition flat_t (l : list trade) : list word := flat_map enc_t l.
-Definition ord_ok (o : ord) : Prop := (oid o < 2 ^ 32)%nat /\ (oprice o < 2 ^ 32)%nat /\ (oqty o < 2 ^ 32)%nat.
+Definition ord_ok (o : ord) : Prop := (Z.of_nat (oid o) < 2 ^ 32 /\ Z.of_nat (oprice o) < 2 ^ 32 /\ Z.of_nat (oqty o) < 2 ^ 32)%Z.
 
 Section Mem.
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
@@ -80,3 +80,81 @@ Ltac wa_goal :=
   | |- context [wa ?a [?w0; ?w1; ?w2; ?w3]] => coqutil.Map.SeparationLogic.seprewrite (wa4 a w0 w1 w2 w3)
   | |- context [wa ?a [?w0; ?w1; ?w2]] => coqutil.Map.SeparationLogic.seprewrite (wa3 a w0 w1 w2)
   end).
+
+Definition flatw (l : list (word * word * word * word)) : list word :=
+  flat_map (fun '(a, b, c, d) => [a; b; c; d]) l.
+Definition cross_of (buy : bool) (p : nat) : nat -> bool :=
+  if buy then fun a => Nat.leb a p else fun a => Nat.leb p a.
+
+Lemma W_S n : W (S n) = Zmod.add (W n) (bits.of_Z 32 1).
+Proof. unfold W. apply Zmod.unsigned_inj. rewrite Nat2Z.inj_succ, Zmod.unsigned_add, !bits.unsigned_of_Z. rewrite Z.add_mod_idemp_l by lia. try (f_equal; lia). Qed.
+Lemma W_sub a b : (b <= a)%nat -> W (a - b) = Zmod.sub (W a) (W b).
+Proof. intros H. unfold W. apply Zmod.unsigned_inj. rewrite Nat2Z.inj_sub by exact H. rewrite Zmod.unsigned_sub, !bits.unsigned_of_Z. rewrite Zminus_mod_idemp_l, Zminus_mod_idemp_r by lia. reflexivity. Qed.
+Lemma W_unsigned n : (Z.of_nat n < 2 ^ 32) -> Zmod.unsigned (W n) = Z.of_nat n.
+Proof. intros H. unfold W. rewrite bits.unsigned_of_Z_small; [reflexivity|]. split; lia. Qed.
+Lemma W_inj a b : (Z.of_nat a < 2 ^ 32) -> (Z.of_nat b < 2 ^ 32) -> W a = W b -> a = b.
+Proof. intros Ha Hb H. apply (f_equal Zmod.unsigned) in H. rewrite !W_unsigned in H by assumption. lia. Qed.
+
+(** Conditions de bedrock2 : une comparaison vaut 1 ou 0. *)
+Lemma ub_iff (c : bool) : Zmod.unsigned (if c then (1%Zmod : word) else (0%Zmod : word)) <> 0 <-> c = true.
+Proof. destruct c; vm_compute; split; intros; congruence. Qed.
+Lemma ub_iff0 (c : bool) : Zmod.unsigned (if c then (1%Zmod : word) else (0%Zmod : word)) = 0 <-> c = false.
+Proof. destruct c; vm_compute; split; intros; congruence. Qed.
+Lemma eqb_b2w_0 (c : bool) : Zmod.eqb (if c then (1%Zmod : word) else (0%Zmod : word)) (0%Zmod : word) = negb c.
+Proof. destruct c; vm_compute; reflexivity. Qed.
+Lemma W0 : W 0 = (0%Zmod : word). Proof. reflexivity. Qed.
+Lemma W1 : W 1 = (1%Zmod : word). Proof. reflexivity. Qed.
+Lemma W_ltb a b : (Z.of_nat a < 2 ^ 32)%Z -> (Z.of_nat b < 2 ^ 32)%Z ->
+  (Zmod.unsigned (W a) <? Zmod.unsigned (W b))%Z = Nat.ltb a b.
+Proof.
+  intros Ha Hb. rewrite !W_unsigned by assumption.
+  destruct (Nat.ltb_spec a b) as [H|H]; [apply Z.ltb_lt|apply Z.ltb_ge]; lia.
+Qed.
+Lemma W_eqb a b : (Z.of_nat a < 2 ^ 32)%Z -> (Z.of_nat b < 2 ^ 32)%Z -> Zmod.eqb (W a) (W b) = Nat.eqb a b.
+Proof.
+  intros Ha Hb. destruct (Zmod.eqb_spec (W a) (W b)) as [H|H]; destruct (Nat.eqb_spec a b) as [H2|H2]; try reflexivity; exfalso.
+  - apply H2. apply W_inj; assumption.
+  - apply H. rewrite H2. reflexivity.
+Qed.
+
+Lemma flat_o_length l : length (flat_o l) = (3 * length l)%nat.
+Proof. unfold flat_o. induction l as [|o t IH]; cbn [flat_map length]; [reflexivity|]. rewrite length_app, IH. unfold enc_o. cbn [length]. lia. Qed.
+Lemma flat_t_length l : length (flat_t l) = (4 * length l)%nat.
+Proof. unfold flat_t. induction l as [|o t IH]; cbn [flat_map length]; [reflexivity|]. rewrite length_app, IH. unfold enc_t. cbn [length]. lia. Qed.
+Lemma flat_o_app l1 l2 : flat_o (l1 ++ l2) = flat_o l1 ++ flat_o l2.
+Proof. apply flat_map_app. Qed.
+Lemma flat_t_app l1 l2 : flat_t (l1 ++ l2) = flat_t l1 ++ flat_t l2.
+Proof. apply flat_map_app. Qed.
+Lemma flat_o_rev_cons m rest stale :
+  flat_o ((rev (m :: rest) ++ stale)%list) = (flat_o (rev rest) ++ (enc_o m ++ flat_o stale))%list.
+Proof. unfold flat_o. cbn [rev]. rewrite <- app_assoc, flat_map_app. cbn [app flat_map]. reflexivity. Qed.
+
+Lemma rc_addr (a : word) r pp :
+  Zmod.add a (Zmod.mul (Zmod.sub (Zmod.sub (W (S r + pp)) (W pp)) (bits.of_Z 32 1)) (bits.of_Z 32 12))
+  = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (3 * r))).
+Proof.
+  unfold W. rewrite Nat2Z.inj_add, Nat2Z.inj_succ, Nat2Z.inj_mul. ZnWords.
+Qed.
+
+Lemma slot_addr (out : word) k :
+  Zmod.add out (Zmod.mul (W k) (bits.of_Z 32 16)) = Zmod.add out (bits.of_Z 32 (4 * Z.of_nat (4 * k))).
+Proof. unfold W. rewrite Nat2Z.inj_mul. ZnWords. Qed.
+
+Lemma W_eqb0 k : (Z.of_nat k < 2 ^ 32)%Z -> k <> 0%nat -> Zmod.eqb (W k) (0%Zmod : word) = false.
+Proof.
+  intros H Hk. change (0%Zmod : word) with (W 0). rewrite W_eqb by (try assumption; lia). destruct k; [contradiction|reflexivity].
+Qed.
+
+Lemma not_ltb_iff x y : (Z.of_nat x < 2 ^ 32)%Z -> (Z.of_nat y < 2 ^ 32)%Z ->
+  (Zmod.unsigned (if Zmod.eqb (if (Zmod.unsigned (W x) <? Zmod.unsigned (W y))%Z then (1%Zmod : word) else (0%Zmod : word)) (Zmod.of_Z (2 ^ 32) 0)
+        then (1%Zmod : word) else (0%Zmod : word)) <> 0 <-> Nat.leb y x = true)%Z.
+Proof.
+  intros Hx Hy. rewrite W_ltb by assumption.
+  destruct (Nat.ltb_spec x y) as [H|H]; destruct (Nat.leb_spec y x) as [H2|H2]; try lia; vm_compute; split; intros; try congruence; auto.
+Qed.
+
+Lemma lt_ub_iff x y : (Z.of_nat x < 2 ^ 32)%Z -> (Z.of_nat y < 2 ^ 32)%Z ->
+  (Zmod.unsigned (if (Zmod.unsigned (W x) <? Zmod.unsigned (W y))%Z then (1%Zmod : word) else (0%Zmod : word)) <> 0 <-> Nat.ltb x y = true)%Z.
+Proof.
+  intros Hx Hy. rewrite W_ltb by assumption. destruct (Nat.ltb x y); vm_compute; split; intros; congruence.
+Qed.
