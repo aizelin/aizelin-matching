@@ -131,3 +131,36 @@ Definition ins_run := func! (a, n, st, id, price, qty, bid) {
   };
   ins_put(a, st, id, price, qty)
 }.
+
+(** Annulation de l'ordre [id] dans un côté du carnet (n ordres) : passage de bas en haut ; après l'ordre trouvé, chaque ordre est
+    recopié une case plus bas. État [st] : 2 mots (trouvé, quantité de l'ordre trouvé). *)
+Definition cx_copy := func! (a, t) {
+  dst = a + (t - $1) * $12;
+  src = dst + $12;
+  store4(dst, load4(src));
+  store4(dst + $4, load4(src + $4));
+  store4(dst + $8, load4(src + $8))
+}.
+
+Definition cx_step := func! (a, st, id, t) {
+  f = load4(st);
+  if (f == $0) {
+    rc = a + t * $12;
+    if (load4(rc) == id) {
+      store4(st, $1);
+      store4(st + $4, load4(rc + $8))
+    }
+  } else {
+    cx_copy(a, t)
+  }
+}.
+
+Definition cx_run := func! (a, n, st, id) {
+  store4(st, $0);
+  store4(st + $4, $0);
+  t = $0;
+  while t < n {
+    cx_step(a, st, id, t);
+    t = t + $1
+  }
+}.
