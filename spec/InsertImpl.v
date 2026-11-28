@@ -84,3 +84,13 @@ Proof.
   - cbn [insert]. rewrite E. reflexivity.
 Qed.
 Print Assumptions iiter_insert.
+
+Lemma iiter_S_r N R o s : iiter (S N) R o s = istep R o (iiter N R o s).
+Proof. revert s. induction N as [|N IH]; intros s; [reflexivity|]. cbn [iiter]. apply IH. Qed.
+
+Lemma istep_ipr_suffix R o s : exists h, ipr (istep R o s) = ipr s \/ ipr s = h :: ipr (istep R o s).
+Proof.
+  unfold istep. destruct (idone s); [exists o; left; reflexivity|].
+  destruct (ipr s) as [|h t]; [exists o; left; reflexivity|].
+  destruct (R (oprice h) (oprice o)); [exists h; right; reflexivity|exists o; left; reflexivity].
+Qed.
