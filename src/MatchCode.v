@@ -164,3 +164,20 @@ Definition cx_run := func! (a, n, st, id) {
     t = t + $1
   }
 }.
+
+(** Recherche d'un identifiant dans un côté (n ordres) : écrit 1 dans [st] si trouvé (st est mis à 0 au départ). *)
+Definition has_step := func! (a, st, id, t) {
+  rc = a + t * $12;
+  if (load4(rc) == id) {
+    store4(st, $1)
+  }
+}.
+
+Definition has_run := func! (a, n, st, id) {
+  store4(st, $0);
+  t = $0;
+  while t < n {
+    has_step(a, st, id, t);
+    t = t + $1
+  }
+}.
