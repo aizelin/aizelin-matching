@@ -77,7 +77,8 @@ Section WithParameters.
           wa out ((flat_t (mts (match_ (cross_of isb p) i q O)) ++ flatw pad')%list) *
           wa tmp [W (mq (match_ (cross_of isb p) i q O)); W (List.length (mts (match_ (cross_of isb p) i q O)));
                   W (b2n d); W (List.length O - List.length (mopp (match_ (cross_of isb p) i q O)))] * R /\
-        (List.length (mts (match_ (cross_of isb p) i q O)) + List.length pad' = List.length pad)%nat }.
+        (List.length (mts (match_ (cross_of isb p) i q O)) + List.length pad' = List.length pad)%nat /\
+        (List.length (mopp (match_ (cross_of isb p) i q O)) + List.length OS' = List.length O + List.length OS)%nat }.
 
   Lemma lim_match_ok : program_logic_goal_for_function! lim_match.
   Proof.
@@ -98,7 +99,7 @@ Section WithParameters.
       - assumption.
       - assumption.
       - assumption. }
-    intros (-> & -> & (kk & ->) & OS' & pad' & d & Hm' & Hlen).
+    intros (-> & -> & (kk & ->) & OS' & pad' & d & Hm' & Hlen & HlenO).
     unfold stm in Hm'. cbn [sq scur sacc sdone spops] in Hm'. seprewrite_in wa4 Hm'.
     repeat straightline.
     split; [close_trace|].
@@ -109,7 +110,7 @@ Section WithParameters.
       rewrite (W_sub (Datatypes.length O) (Datatypes.length (mopp (match_ (cross_of isb p) i q O)))) in * by exact Hle.
       wa_goal. coqutil.Map.SeparationLogic.seprewrite (wa1 nop (W (Datatypes.length (mopp (match_ (cross_of isb p) i q O))))).
       assert (E : forall a b : word, (a - (a - b))%Zmod = b) by (intros; ring). rewrite E in *. ecancel_assumption.
-    - exact Hlen.
+    - split; assumption.
   Qed.
 
   Global Instance spec_of_lim_rest : spec_of "lim_rest" :=
@@ -166,7 +167,8 @@ Section WithParameters.
                 wa opp (flat_o ((rev O' ++ OS')%list)) * wa nop [W (List.length O')] *
                 wa out ((flat_t ts ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
                 wa res [W (List.length ts); W rest; W drop; bits.of_Z 32 0] * R /\
-           (List.length L' + List.length SS' = capn)%nat /\ (List.length ts + List.length pad' = List.length pad)%nat)
+           (List.length L' + List.length SS' = capn)%nat /\ (List.length ts + List.length pad' = List.length pad)%nat /\
+           (List.length O' + List.length OS' = List.length O + List.length OS)%nat)
         else
           M =* wa sp [same; nsp; opp; nop; out; tmp; res] * wa same (flat_o ((rev L ++ SS)%list)) * wa nsp [W (List.length L)] *
                wa opp (flat_o ((rev O ++ OS)%list)) * wa nop [W (List.length O)] * wa out (flatw pad) *
@@ -210,7 +212,7 @@ Section WithParameters.
         split; [close_trace|].
         rewrite Hlb. unfold limr. rewrite RJ. cbn [fst snd].
         exists (g :: SS1), OS, pad, z', x1, x2, x3.
-        split; [|split; [cbn in *; lia|cbn; lia]].
+        split; [|split; [cbn in *; lia|split; [cbn; lia|cbn; lia]]].
         rewrite flat_o_app. rewrite (flat_o_app (rev O) OS).
         coqutil.Map.SeparationLogic.seprewrite (wa_app same (flat_o (rev L)) (flat_o (g :: SS1))).
         coqutil.Map.SeparationLogic.seprewrite (wa_app opp (flat_o (rev O)) (flat_o OS)).
@@ -239,7 +241,7 @@ Section WithParameters.
           - assumption.
           - assumption.
           - match goal with Hb : (Datatypes.length O < Datatypes.length pad)%nat |- _ => exact Hb end. }
-        intros (-> & -> & (kk3 & ->) & OS' & pad' & d & Hm' & Hlen').
+        intros (-> & -> & (kk3 & ->) & OS' & pad' & d & Hm' & Hlen' & HlenO').
         seprewrite_in wa4 Hm'.
         repeat straightline.
         hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv3.
@@ -279,7 +281,7 @@ Section WithParameters.
           assert (Hn0 : Nat.eqb (mq mr) 0 = false) by (apply Nat.eqb_neq; exact Hnz).
           rewrite Hn0. cbn [fst snd].
           eexists SS1, OS', pad', _, _, _, _.
-          split; [|split; [rewrite insert_length; cbn in *; lia|unfold mr in *; lia]].
+          split; [|split; [rewrite insert_length; cbn in *; lia|split; [unfold mr in *; lia|unfold mr in *; lia]]].
           assert (Eadr : Zmod.add (Zmod.add same (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev L))))))
                                   (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (enc_o g))))
                           = Zmod.add same (bits.of_Z 32 (4 * Z.of_nat (3 * S (Datatypes.length L))))).
@@ -305,7 +307,7 @@ Section WithParameters.
           split; [close_trace|].
           rewrite Hlb. unfold limr. rewrite RJ. fold mr. rewrite Hz. rewrite (Nat.eqb_refl 0). cbn [fst snd].
           eexists (g :: SS1), OS', pad', _, _, _, _.
-          split; [|split; [cbn in *; lia|unfold mr in *; lia]].
+          split; [|split; [cbn in *; lia|split; [unfold mr in *; lia|unfold mr in *; lia]]].
           rewrite flat_o_app.
           coqutil.Map.SeparationLogic.seprewrite (wa_app same (flat_o (rev L)) (flat_o (g :: SS1))).
           coqutil.Map.SeparationLogic.seprewrite (wa1 nsp (W (Datatypes.length L))).
@@ -324,7 +326,7 @@ Section WithParameters.
       coqutil.Map.SeparationLogic.seprewrite (wa1 nop (W (Datatypes.length O))).
       wa_goal. repeat (match goal with y := _ |- _ => subst y end).
       change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. change (W 2) with (Zmod.of_Z (2 ^ 32) 2) in *.
-      Show. ecancel_assumption.
+      ecancel_assumption.
   Qed.
 
   Global Instance spec_of_market : spec_of "market" :=
@@ -341,7 +343,8 @@ Section WithParameters.
           wa nop [W (List.length (mopp (match_ (fun _ => true) i q O)))] *
           wa out ((flat_t (mts (match_ (fun _ => true) i q O)) ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
           wa res [W (List.length (mts (match_ (fun _ => true) i q O))); bits.of_Z 32 0; W (mq (match_ (fun _ => true) i q O)); bits.of_Z 32 0] * R /\
-        (List.length (mts (match_ (fun _ => true) i q O)) + List.length pad' = List.length pad)%nat }.
+        (List.length (mts (match_ (fun _ => true) i q O)) + List.length pad' = List.length pad)%nat /\
+        (List.length (mopp (match_ (fun _ => true) i q O)) + List.length OS' = List.length O + List.length OS)%nat }.
 
   Lemma market_ok : program_logic_goal_for_function! market.
   Proof.
@@ -371,13 +374,13 @@ Section WithParameters.
     { apply match_cross_ext. intros o Ho. rewrite Forall_forall in *.
       match goal with HF : forall x, In x O -> ord_ok x |- _ => destruct (HF o Ho) as (Ho1 & Ho2 & Ho3) end.
       destruct isb; cbn [cross_of]; apply Nat.leb_le; [|lia]. rewrite Hpz in *. lia. }
-    intros (-> & -> & (kk & ->) & OS' & pad' & d & Hm' & Hlen').
-    rewrite Hext in Hm', Hlen'.
+    intros (-> & -> & (kk & ->) & OS' & pad' & d & Hm' & Hlen' & HlenO').
+    rewrite Hext in Hm', Hlen', HlenO'.
     seprewrite_in wa4 Hm'.
     repeat straightline.
     split; [close_trace|].
     exists OS', pad'. eexists _, _, _, _.
-    split; [|exact Hlen'].
+    split; [|split; [exact Hlen'|exact HlenO']].
     wa_goal.
     repeat (match goal with y := _ |- _ => subst y end).
     change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. ecancel_assumption.
@@ -519,7 +522,8 @@ Section WithParameters.
                wa asks_p (flat_o ((rev (asks (rbook (step b e))) ++ SA')%list)) * wa nap [W (List.length (asks (rbook (step b e))))] *
                wa out ((flat_t (rtrades (step b e)) ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
                wa res [W (List.length (rtrades (step b e))); W (rrested (step b e)); W (rdropped (step b e)); bits.of_Z 32 0] * R /\
-          (List.length (rtrades (step b e)) + List.length pad' = List.length pad)%nat }.
+          (List.length (rtrades (step b e)) + List.length pad' = List.length pad)%nat /\
+          (List.length (bids (rbook (step b e))) + List.length SB' = capn)%nat /\ (List.length (asks (rbook (step b e))) + List.length SA' = capn)%nat }.
 
   Lemma book_step_ok : program_logic_goal_for_function! book_step.
   Proof.
@@ -557,13 +561,13 @@ Section WithParameters.
       rewrite Hlb in Hpost.
       rewrite step_limit_buy.
       destruct (limr true (bids b) (asks b) ie pe qe) as [[[[L' O'] ts] rest] drop] eqn:El.
-      destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2).
+      destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2 & Hc3).
       seprewrite_in wa7 Hm'.
       repeat straightline.
       split; [close_trace|].
       cbn [rbook rtrades rrested rdropped bids asks].
       exists SS', OS', pad', y0, y1, y2, y3.
-      split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|exact Hc2].
+      split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
     - (* limit vente *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
       2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
@@ -593,13 +597,13 @@ Section WithParameters.
       rewrite Hlb in Hpost.
       rewrite step_limit_sell.
       destruct (limr false (asks b) (bids b) ie pe qe) as [[[[L' O'] ts] rest] drop] eqn:El.
-      destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2).
+      destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2 & Hc3).
       seprewrite_in wa7 Hm'.
       repeat straightline.
       split; [close_trace|].
       cbn [rbook rtrades rrested rdropped bids asks].
       exists OS', SS', pad', y0, y1, y2, y3.
-      split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|exact Hc2].
+      split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
     - (* marché achat *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
       { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
@@ -619,13 +623,13 @@ Section WithParameters.
         - assumption.
         - assumption.
         - assumption. }
-      intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2).
+      intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2 & Hc3).
       repeat straightline.
       split; [close_trace|].
       rewrite step_market_buy.
       cbn [rbook rtrades rrested rdropped bids asks].
       exists SB, OS', pad', y0, y1, y2, y3.
-      change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|exact Hc2].
+      change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
     - (* marché vente *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
       { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
@@ -645,13 +649,13 @@ Section WithParameters.
         - assumption.
         - assumption.
         - assumption. }
-      intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2).
+      intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2 & Hc3).
       repeat straightline.
       split; [close_trace|].
       rewrite step_market_sell.
       cbn [rbook rtrades rrested rdropped bids asks].
       exists OS', SA, pad', y0, y1, y2, y3.
-      change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|exact Hc2].
+      change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
     - (* annulation *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
       { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
@@ -675,7 +679,7 @@ Section WithParameters.
       split; [close_trace|].
       rewrite step_cancel. cbn [rbook rtrades rrested rdropped bids asks].
       eexists SS', SA', pad, z0, z1, x2, x3.
-      split; [|cbn; lia].
+      split; [|split; [cbn; lia|split; cbn; lia]].
       seprewrite_in wa2 Hm'.
       change (flat_t []) with (@nil word). cbn [List.app].
       change (W 0) with (Zmod.of_Z (2 ^ 32) 0). change (W (Datatypes.length (@nil trade))) with (Zmod.of_Z (2 ^ 32) 0). cbn [rrested rdropped]. coqutil.Map.SeparationLogic.seprewrite (wa4 tmp z0 z1 x2 x3).

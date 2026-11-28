@@ -80,12 +80,13 @@ Section WithParameters.
       ensures K T M := T = t /\ (exists k', K = k' ++ k) /\
         exists stale' pad', M =* wa a (flat_o ((rev (scur (mstep (cross_of b pn) tn s)) ++ stale')%list)) *
               stm st (mstep (cross_of b pn) tn s) * wa out ((flat_t (sacc (mstep (cross_of b pn) tn s)) ++ flatw pad')%list) * R /\
-          (List.length (sacc (mstep (cross_of b pn) tn s)) + List.length pad' = List.length (sacc s) + List.length pad)%nat }.
+          (List.length (sacc (mstep (cross_of b pn) tn s)) + List.length pad' = List.length (sacc s) + List.length pad)%nat /\
+          (List.length (scur (mstep (cross_of b pn) tn s)) + List.length stale' = List.length (scur s) + List.length stale)%nat }.
 
   Ltac fin_same Hs stale pad :=
     split; [close_trace|];
     exists stale, pad; split;
-    [ rewrite Hs; unfold stm; cbn [sq scur sacc sdone spops]; wa_goal; ecancel_assumption | rewrite Hs; reflexivity ].
+    [ rewrite Hs; unfold stm; cbn [sq scur sacc sdone spops]; wa_goal; ecancel_assumption | split; rewrite Hs; reflexivity ].
 
   Lemma match_step_ok : program_logic_goal_for_function! match_step.
   Proof.
@@ -138,7 +139,7 @@ Section WithParameters.
                 split; [close_trace|].
                 exists stale, pad1.
                 rewrite (mstep_partial (cross_of true pn) tn q0 m0 rest acc pp Hq Hcr Hv4).
-                cbn [scur sacc]. split; [|cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia].
+                cbn [scur sacc]. split; [|split; [cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia|cbn [Datatypes.length]; lia]].
                 rewrite flat_o_rev_cons. cbn [oqty oid oprice].
                 rewrite flat_t_app. cbn [flat_t flat_map enc_t tk tm tp tq]. rewrite app_nil_r, <- app_assoc. cbn [app].
                 coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev rest)) (enc_o (mkord (oid m0) (oprice m0) (oqty m0 - q0)) ++ flat_o stale)).
@@ -161,7 +162,7 @@ Section WithParameters.
                 split; [close_trace|].
                 exists (m0 :: stale), pad1.
                 rewrite (mstep_full (cross_of true pn) tn q0 m0 rest acc pp Hq Hcr Hv4).
-                cbn [scur sacc]. split; [|cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia].
+                cbn [scur sacc]. split; [|split; [cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia|cbn [Datatypes.length]; lia]].
                 rewrite flat_o_app. change (flat_o (m0 :: stale)) with (enc_o m0 ++ flat_o stale).
                 rewrite flat_t_app. cbn [flat_t flat_map enc_t tk tm tp tq]. rewrite app_nil_r, <- app_assoc. cbn [app].
                 unfold enc_t. cbn [tk tm tp tq].
@@ -187,7 +188,7 @@ Section WithParameters.
               split; [close_trace|].
               exists stale, ((x0, x1, x2, x3) :: pad1).
               rewrite (mstep_nocross (cross_of true pn) tn q0 m0 rest acc pp Hq Hcr).
-              cbn [scur sacc]. split; [|cbn [Datatypes.length]; lia].
+              cbn [scur sacc]. split; [|split; [cbn [Datatypes.length]; lia|cbn [Datatypes.length]; lia]].
               rewrite flat_o_rev_cons.
               coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev rest)) (enc_o m0 ++ flat_o stale)).
               coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev rest)))))) (enc_o m0) (flat_o stale)).
@@ -217,7 +218,7 @@ Section WithParameters.
                 split; [close_trace|].
                 exists stale, pad1.
                 rewrite (mstep_partial (cross_of false pn) tn q0 m0 rest acc pp Hq Hcr Hv4).
-                cbn [scur sacc]. split; [|cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia].
+                cbn [scur sacc]. split; [|split; [cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia|cbn [Datatypes.length]; lia]].
                 rewrite flat_o_rev_cons. cbn [oqty oid oprice].
                 rewrite flat_t_app. cbn [flat_t flat_map enc_t tk tm tp tq]. rewrite app_nil_r, <- app_assoc. cbn [app].
                 coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev rest)) (enc_o (mkord (oid m0) (oprice m0) (oqty m0 - q0)) ++ flat_o stale)).
@@ -240,7 +241,7 @@ Section WithParameters.
                 split; [close_trace|].
                 exists (m0 :: stale), pad1.
                 rewrite (mstep_full (cross_of false pn) tn q0 m0 rest acc pp Hq Hcr Hv4).
-                cbn [scur sacc]. split; [|cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia].
+                cbn [scur sacc]. split; [|split; [cbn [sacc]; rewrite length_app; cbn [Datatypes.length]; cbn [Datatypes.length] in *; lia|cbn [Datatypes.length]; lia]].
                 rewrite flat_o_app. change (flat_o (m0 :: stale)) with (enc_o m0 ++ flat_o stale).
                 rewrite flat_t_app. cbn [flat_t flat_map enc_t tk tm tp tq]. rewrite app_nil_r, <- app_assoc. cbn [app].
                 unfold enc_t. cbn [tk tm tp tq].
@@ -266,7 +267,7 @@ Section WithParameters.
               split; [close_trace|].
               exists stale, ((x0, x1, x2, x3) :: pad1).
               rewrite (mstep_nocross (cross_of false pn) tn q0 m0 rest acc pp Hq Hcr).
-              cbn [scur sacc]. split; [|cbn [Datatypes.length]; lia].
+              cbn [scur sacc]. split; [|split; [cbn [Datatypes.length]; lia|cbn [Datatypes.length]; lia]].
               rewrite flat_o_rev_cons.
               coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev rest)) (enc_o m0 ++ flat_o stale)).
               coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev rest)))))) (enc_o m0) (flat_o stale)).
