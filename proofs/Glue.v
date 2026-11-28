@@ -17,6 +17,12 @@ Local Notation word := (bits 32).
 Lemma hasf_rev i l : hasf i (rev l) = hasf i l.
 Proof. unfold hasf. induction l as [|h t IH]; cbn; [reflexivity|]. rewrite existsb_app, IH. cbn. rewrite orb_false_r, orb_comm. reflexivity. Qed.
 
+(** Spécification fonctionnelle de l'ordre limit, côté [same] (reliquat) et côté [opp] (consommé). *)
+Definition limr (isb : bool) (L O : list ord) (i p q : nat) : list ord * list ord * list trade * nat * nat :=
+  if (Nat.eqb q 0 || hasf i L || hasf i O)%bool then (L, O, [], 0%nat, q)
+  else let r := match_ (cross_of isb p) i q O in
+       ((if Nat.eqb (mq r) 0 then L else insert (Rof isb) (mkord i p (mq r)) L), mopp r, mts r, mq r, 0%nat).
+
 Section WithParameters.
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
   Context {pick_sp: PickSp}.
@@ -146,4 +152,136 @@ Section WithParameters.
     rewrite <- W_S in *. coqutil.Map.SeparationLogic.seprewrite (wa1 nsp (W (S (Datatypes.length L)))). 
     ecancel_assumption.
   Qed.
+
+  Global Instance spec_of_limit : spec_of "limit" :=
+    fnspec! "limit" same nsp opp nop out tmp res id price qty buy cap /
+      (L O SS OS : list ord) (pad : list (word * word * word * word)) (x0 x1 x2 x3 r0 r1 r2 r3 : word)
+      (isb : bool) (i p q capn : nat) R,
+    { requires k tr m := m =* wa same (flat_o ((rev L ++ SS)%list)) * wa nsp [W (List.length L)] *
+                           wa opp (flat_o ((rev O ++ OS)%list)) * wa nop [W (List.length O)] * wa out (flatw pad) *
+                           wa tmp [x0; x1; x2; x3] * wa res [r0; r1; r2; r3] * R /\
+        id = W i /\ price = W p /\ qty = W q /\ buy = W (b2n isb) /\ cap = W capn /\
+        (List.length L + List.length SS = capn)%nat /\
+        Z.of_nat (List.length L) < 2 ^ 32 /\ Z.of_nat (List.length O) < 2 ^ 32 /\ Z.of_nat capn < 2 ^ 32 /\
+        Z.of_nat p < 2 ^ 32 /\ Z.of_nat q < 2 ^ 32 /\ Z.of_nat i < 2 ^ 32 /\
+        Forall ord_ok L /\ Forall ord_ok O /\ (List.length O < List.length pad)%nat;
+      ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
+        if Nat.ltb (List.length L) capn then
+          (let '(L', O', ts, rest, drop) := limr isb L O i p q in
+           exists SS' OS' pad' y0 y1 y2 y3, M =* wa same (flat_o ((rev L' ++ SS')%list)) * wa nsp [W (List.length L')] *
+                wa opp (flat_o ((rev O' ++ OS')%list)) * wa nop [W (List.length O')] *
+                wa out ((flat_t ts ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
+                wa res [W (List.length ts); W rest; W drop; bits.of_Z 32 0] * R /\
+           (List.length L' + List.length SS' = capn)%nat /\ (List.length ts + List.length pad' = List.length pad)%nat)
+        else
+          M =* wa same (flat_o ((rev L ++ SS)%list)) * wa nsp [W (List.length L)] *
+               wa opp (flat_o ((rev O ++ OS)%list)) * wa nop [W (List.length O)] * wa out (flatw pad) *
+               wa tmp [x0; x1; x2; x3] * wa res [bits.of_Z 32 0; bits.of_Z 32 0; W q; bits.of_Z 32 2] * R }.
+
+  Lemma limit_ok : program_logic_goal_for_function! limit.
+  Proof.
+    repeat straightline.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
+    seprewrite_in wa1 Hm. seprewrite_in wa1 Hm. seprewrite_in wa4 Hm. seprewrite_in wa4 Hm.
+    repeat straightline.
+    hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
+    - apply ub_iff in Hv. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end).
+      match goal with Hb1 : Z.of_nat (Datatypes.length L) < 2 ^ 32, Hb2 : Z.of_nat capn < 2 ^ 32 |- _ =>
+        rewrite (W_ltb _ _ Hb1 Hb2) in Hv end.
+      assert (Hlb : Nat.ltb (Datatypes.length L) capn = true) by exact Hv. assert (Hlt : (Datatypes.length L < capn)%nat) by (apply Nat.ltb_lt; exact Hv).
+      destruct SS as [|g SS1]; [cbn in *; lia|].
+      rewrite flat_o_app in Hm. rewrite (flat_o_app (rev O) OS) in Hm.
+      seprewrite_in (wa_app same (flat_o (rev L)) (flat_o (g :: SS1))) Hm.
+      seprewrite_in (wa_app opp (flat_o (rev O)) (flat_o OS)) Hm.
+      repeat straightline.
+      straightline_call.
+      { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))).
+        - coqutil.Map.SeparationLogic.seprewrite wa1. ecancel_assumption.
+        - reflexivity.
+        - reflexivity.
+        - reflexivity.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption.
+        - assumption. }
+      intros (rr & -> & -> & (kk & ->) & (z' & Hm1) & Hr). seprewrite_in (wa1 tmp z') Hm1. repeat straightline.
+      hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv2.
+      { (* rejet *)
+        repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end).
+        match goal with Hq : Z.of_nat q < 2 ^ 32 |- _ => apply (or_cond q _ Hq) in Hv2 end.
+        assert (RJ : (Nat.eqb q 0 || hasf i L || hasf i O)%bool = true) by (rewrite <- orb_assoc; exact Hv2).
+        repeat straightline.
+        split; [close_trace|].
+        rewrite Hlb. unfold limr. rewrite RJ. cbn [fst snd].
+        exists (g :: SS1), OS, pad, z', x1, x2, x3.
+        split; [|split; [cbn in *; lia|cbn; lia]].
+        rewrite flat_o_app. rewrite (flat_o_app (rev O) OS).
+        coqutil.Map.SeparationLogic.seprewrite (wa_app same (flat_o (rev L)) (flat_o (g :: SS1))).
+        coqutil.Map.SeparationLogic.seprewrite (wa_app opp (flat_o (rev O)) (flat_o OS)).
+        coqutil.Map.SeparationLogic.seprewrite (wa1 nsp (W (Datatypes.length L))).
+        coqutil.Map.SeparationLogic.seprewrite (wa1 nop (W (Datatypes.length O))).
+        wa_goal. repeat (match goal with y := _ |- _ => subst y end). cbn [Datatypes.length List.app].
+        change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *.
+        change (flat_t []) with (@nil word). cbn [List.app]. ecancel_assumption. }
+      { (* accepté *)
+        repeat (match goal with y := _ |- _ => progress (unfold y in Hv2) end).
+        match goal with Hq : Z.of_nat q < 2 ^ 32 |- _ => apply (or_cond0 q _ Hq) in Hv2 end.
+        assert (RJ : (Nat.eqb q 0 || hasf i L || hasf i O)%bool = false) by (rewrite <- orb_assoc; exact Hv2).
+        repeat straightline.
+        straightline_call.
+        { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))))).
+          - rewrite (flat_o_app (rev O) OS). 
+            coqutil.Map.SeparationLogic.seprewrite (wa_app opp (flat_o (rev O)) (flat_o OS)).
+            coqutil.Map.SeparationLogic.seprewrite wa1. wa_goal.
+            repeat (match goal with y := _ |- _ => subst y end). ecancel_assumption.
+          - reflexivity.
+          - reflexivity.
+          - reflexivity.
+          - reflexivity.
+          - reflexivity.
+          - assumption.
+          - assumption.
+          - assumption.
+          - assumption.
+          - match goal with Hb : (Datatypes.length O < Datatypes.length pad)%nat |- _ => exact Hb end. }
+        intros (-> & -> & (kk3 & ->) & OS' & pad' & d & Hm' & Hlen').
+        seprewrite_in wa4 Hm'.
+        repeat straightline.
+        hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv3.
+        { Show. admit. }
+        { (* reste nul *)
+          set (mr := match_ (cross_of isb p) i q O) in *.
+          assert (Hmq : Z.of_nat (mq mr) < 2 ^ 32).
+          { destruct (match_conserve (cross_of isb p) i O q) as [Hc _]. subst mr.
+            match goal with Hq : Z.of_nat q < 2 ^ 32 |- _ => change (2 ^ 32)%Z with 4294967296%Z in *; lia end. }
+          assert (Hz : mq mr = 0%nat).
+          { destruct (Nat.eqb_spec (mq mr) 0) as [E|E]; [exact E|exfalso].
+            repeat (match goal with y := _ |- _ => progress (unfold y in Hv3) end).
+            unfold mr in E, Hmq. apply ub_iff0 in Hv3. change (Zmod.of_Z (2 ^ 32) 0) with (W 0) in Hv3. rewrite (W_eqb (mq (match_ (cross_of isb p) i q O)) 0 Hmq ltac:(cbn; lia)), (proj2 (Nat.eqb_neq _ _) E) in Hv3. vm_compute in Hv3. discriminate. }
+          repeat straightline.
+          split; [close_trace|].
+          rewrite Hlb. unfold limr. rewrite RJ. fold mr. rewrite Hz. rewrite (Nat.eqb_refl 0). cbn [fst snd].
+          eexists (g :: SS1), OS', pad', _, _, _, _.
+          split; [|split; [cbn in *; lia|unfold mr in *; lia]].
+          rewrite flat_o_app.
+          coqutil.Map.SeparationLogic.seprewrite (wa_app same (flat_o (rev L)) (flat_o (g :: SS1))).
+          coqutil.Map.SeparationLogic.seprewrite (wa1 nsp (W (Datatypes.length L))).
+          wa_goal. repeat (match goal with y := _ |- _ => subst y end).
+          rewrite Hz in *. change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. ecancel_assumption. }
+      }
+    - (* côté plein *)
+      repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end).
+      apply ub_iff0 in Hv.
+      match goal with Hb1 : Z.of_nat (Datatypes.length L) < 2 ^ 32, Hb2 : Z.of_nat capn < 2 ^ 32 |- _ =>
+        rewrite (W_ltb _ _ Hb1 Hb2) in Hv end.
+      repeat straightline.
+      split; [close_trace|].
+      rewrite Hv.
+      coqutil.Map.SeparationLogic.seprewrite (wa1 nsp (W (Datatypes.length L))).
+      coqutil.Map.SeparationLogic.seprewrite (wa1 nop (W (Datatypes.length O))).
+      wa_goal. repeat (match goal with y := _ |- _ => subst y end).
+      change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. change (W 2) with (Zmod.of_Z (2 ^ 32) 2) in *.
+      Show. ecancel_assumption.
+  Admitted.
 End WithParameters.

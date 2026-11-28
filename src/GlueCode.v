@@ -30,3 +30,34 @@ Definition lim_rest := func! (same, nsp, ns, tmp, id, price, rest, buy) {
   ins_run(same, ns, tmp, id, price, rest, buy);
   store4(nsp, ns + $1)
 }.
+
+(** Ordre limit complet. [res] = 4 mots : nombre d'échanges, quantité posée, quantité abandonnée, statut (0 = traité, 2 = côté plein : rien n'est modifié). *)
+Definition limit := func! (same, nsp, opp, nop, out, tmp, res, id, price, qty, buy, cap) {
+  ns = load4(nsp);
+  no = load4(nop);
+  if (ns < cap) {
+    unpack! live = lim_check(same, ns, opp, no, tmp, id);
+    if ((qty == $0) | live) {
+      store4(res, $0);
+      store4(res + $4, $0);
+      store4(res + $8, qty);
+      store4(res + $12, $0)
+    } else {
+      lim_match(opp, nop, no, out, tmp, id, price, qty, buy);
+      rest = load4(tmp);
+      ntr = load4(tmp + $4);
+      store4(res, ntr);
+      store4(res + $4, rest);
+      store4(res + $8, $0);
+      store4(res + $12, $0);
+      if ((rest == $0) == $0) {
+        lim_rest(same, nsp, ns, tmp, id, price, rest, buy)
+      }
+    }
+  } else {
+    store4(res, $0);
+    store4(res + $4, $0);
+    store4(res + $8, qty);
+    store4(res + $12, $2)
+  }
+}.

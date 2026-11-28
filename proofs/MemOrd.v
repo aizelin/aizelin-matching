@@ -194,3 +194,27 @@ Qed.
 Lemma put_addr0 (a : word) r :
   Zmod.add a (Zmod.mul (W (r + 0)) (bits.of_Z 32 12)) = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (3 * r))).
 Proof. rewrite Nat.add_0_r. apply put_addr. Qed.
+
+Lemma or_cond q (h : bool) : (Z.of_nat q < 2 ^ 32)%Z ->
+  (Zmod.unsigned (Zmod.or (if Zmod.eqb (W q) (Zmod.of_Z (2 ^ 32) 0) then (1%Zmod : word) else (0%Zmod : word)) (W (b2n h))) <> 0
+   <-> (Nat.eqb q 0 || h)%bool = true)%Z.
+Proof.
+  intros H. change (Zmod.of_Z (2 ^ 32) 0) with (W 0). rewrite (W_eqb q 0 H) by (cbn; lia).
+  destruct (Nat.eqb q 0), h; vm_compute; split; intros; congruence.
+Qed.
+
+Lemma or_cond0 q (h : bool) : (Z.of_nat q < 2 ^ 32)%Z ->
+  Zmod.unsigned (Zmod.or (if Zmod.eqb (W q) (Zmod.of_Z (2 ^ 32) 0) then (1%Zmod : word) else (0%Zmod : word)) (W (b2n h))) = 0
+   -> (Nat.eqb q 0 || h)%bool = false.
+Proof.
+  intros H H0. destruct ((Nat.eqb q 0 || h)%bool) eqn:E; [|reflexivity].
+  exfalso. pose proof (proj2 (or_cond q h H) E) as H1. apply H1. exact H0.
+Qed.
+
+Lemma ne0_cond k : (Z.of_nat k < 2 ^ 32)%Z ->
+  (Zmod.unsigned (if Zmod.eqb (if Zmod.eqb (W k) (Zmod.of_Z (2 ^ 32) 0) then (1%Zmod : word) else (0%Zmod : word)) (Zmod.of_Z (2 ^ 32) 0)
+        then (1%Zmod : word) else (0%Zmod : word)) <> 0 <-> k <> 0%nat)%Z.
+Proof.
+  intros H. change (Zmod.of_Z (2 ^ 32) 0) with (W 0). rewrite (W_eqb k 0 H) by (cbn; lia).
+  destruct k; vm_compute; split; intros; congruence.
+Qed.
