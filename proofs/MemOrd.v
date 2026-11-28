@@ -170,8 +170,26 @@ Lemma put_addr (a : word) r :
   Zmod.add a (Zmod.mul (W r) (bits.of_Z 32 12)) = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (3 * r))).
 Proof. unfold W. rewrite Nat2Z.inj_mul. ZnWords. Qed.
 
+Section Mem7.
+  Local Notation word := (bits 32).
+  Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
+  Local Notation "x + y" := (Zmod.add x y) : zmod_scope.
+  Local Open Scope zmod_scope.
+  Lemma wa7 (a w0 w1 w2 w3 w4 w5 w6 : word) :
+    Lift1Prop.iff1 (wa a [w0; w1; w2; w3; w4; w5; w6])
+      (sep (scalar32 a w0) (sep (scalar32 (a + bits.of_Z 32 4) w1) (sep (scalar32 (a + bits.of_Z 32 8) w2)
+        (sep (scalar32 (a + bits.of_Z 32 12) w3) (sep (scalar32 (a + bits.of_Z 32 16) w4)
+          (sep (scalar32 (a + bits.of_Z 32 20) w5) (scalar32 (a + bits.of_Z 32 24) w6))))))).
+  Proof.
+    unfold wa. rewrite !array_cons, array_nil.
+    rewrite !addr_add. cbn [Z.add].
+    rewrite sep_emp_True_r. reflexivity.
+  Qed.
+End Mem7.
+
 Ltac wa_goal :=
   repeat (match goal with
+  | |- context [wa ?a [?w0; ?w1; ?w2; ?w3; ?w4; ?w5; ?w6]] => coqutil.Map.SeparationLogic.seprewrite (wa7 a w0 w1 w2 w3 w4 w5 w6)
   | |- context [wa ?a [?w0; ?w1; ?w2; ?w3]] => coqutil.Map.SeparationLogic.seprewrite (wa4 a w0 w1 w2 w3)
   | |- context [wa ?a [?w0; ?w1; ?w2]] => coqutil.Map.SeparationLogic.seprewrite (wa3 a w0 w1 w2)
   | |- context [wa ?a [?w0; ?w1]] => coqutil.Map.SeparationLogic.seprewrite (wa2 a w0 w1)

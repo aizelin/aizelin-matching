@@ -15,7 +15,8 @@ Definition lim_check := func! (same, ns, opp, no, tmp, id) ~> r {
 }.
 
 (** Apparie [qty] contre [opp] ; laisse l'état dans [tmp] (4 mots) et met à jour le nombre d'ordres du côté consommé. *)
-Definition lim_match := func! (opp, nop, no, out, tmp, id, price, qty, buy) {
+Definition lim_match := func! (opp, nop, out, tmp, id, price, qty, buy) {
+  no = load4(nop);
   store4(tmp, qty);
   store4(tmp + $4, $0);
   store4(tmp + $8, $0);
@@ -32,33 +33,40 @@ Definition lim_rest := func! (same, nsp, ns, tmp, id, price, rest, buy) {
 }.
 
 (** Ordre limit complet. [res] = 4 mots : nombre d'échanges, quantité posée, quantité abandonnée, statut (0 = traité, 2 = côté plein : rien n'est modifié). *)
-Definition limit := func! (same, nsp, opp, nop, out, tmp, res, id, price, qty, buy, cap) {
-  ns = load4(nsp);
-  no = load4(nop);
+Definition limit := func! (sp, id, price, qty, buy, cap) {
+  ps = load4(sp);
+  pns = load4(sp + $4);
+  po = load4(sp + $8);
+  pno = load4(sp + $12);
+  pout = load4(sp + $16);
+  ptmp = load4(sp + $20);
+  pres = load4(sp + $24);
+  ns = load4(pns);
+  no = load4(pno);
   if (ns < cap) {
-    unpack! live = lim_check(same, ns, opp, no, tmp, id);
+    unpack! live = lim_check(ps, ns, po, no, ptmp, id);
     if ((qty == $0) | live) {
-      store4(res, $0);
-      store4(res + $4, $0);
-      store4(res + $8, qty);
-      store4(res + $12, $0)
+      store4(pres, $0);
+      store4(pres + $4, $0);
+      store4(pres + $8, qty);
+      store4(pres + $12, $0)
     } else {
-      lim_match(opp, nop, no, out, tmp, id, price, qty, buy);
-      rest = load4(tmp);
-      ntr = load4(tmp + $4);
-      store4(res, ntr);
-      store4(res + $4, rest);
-      store4(res + $8, $0);
-      store4(res + $12, $0);
+      lim_match(po, pno, pout, ptmp, id, price, qty, buy);
+      rest = load4(ptmp);
+      ntr = load4(ptmp + $4);
+      store4(pres, ntr);
+      store4(pres + $4, rest);
+      store4(pres + $8, $0);
+      store4(pres + $12, $0);
       if ((rest == $0) == $0) {
-        lim_rest(same, nsp, ns, tmp, id, price, rest, buy)
+        lim_rest(ps, pns, ns, ptmp, id, price, rest, buy)
       }
     }
   } else {
-    store4(res, $0);
-    store4(res + $4, $0);
-    store4(res + $8, qty);
-    store4(res + $12, $2)
+    store4(pres, $0);
+    store4(pres + $4, $0);
+    store4(pres + $8, qty);
+    store4(pres + $12, $2)
   }
 }.
 
@@ -66,7 +74,7 @@ Definition limit := func! (same, nsp, opp, nop, out, tmp, res, id, price, qty, b
 Definition market := func! (opp, nop, out, tmp, res, id, qty, buy) {
   no = load4(nop);
   price = buy * $4294967295;
-  lim_match(opp, nop, no, out, tmp, id, price, qty, buy);
+  lim_match(opp, nop, out, tmp, id, price, qty, buy);
   rest = load4(tmp);
   ntr = load4(tmp + $4);
   store4(res, ntr);
@@ -93,24 +101,31 @@ Definition cancel := func! (bids, nbp, asks, nap, tmp, res, id) {
   store4(res + $12, $0)
 }.
 
-(** Pas complet. kind : 0 limit, 1 market, 2 cancel ; side : 1 achat, 0 vente.
+(** Pas complet. [bk] : 14 mots : (bids, nbids, asks, nasks, out, tmp, res) puis les mêmes avec les côtés échangés. kind : 0 limit, 1 market, 2 cancel ; side : 1 achat, 0 vente.
     Achat : le reliquat se pose dans [bids], le côté consommé est [asks] ; vente : l'inverse. *)
-Definition book_step := func! (bids, nbp, asks, nap, out, tmp, res, kind, side, id, price, qty, cap) {
+Definition book_step := func! (bk, kind, side, id, price, qty, cap) {
+  pb = load4(bk);
+  pnb = load4(bk + $4);
+  pa = load4(bk + $8);
+  pna = load4(bk + $12);
+  po = load4(bk + $16);
+  pt = load4(bk + $20);
+  pr = load4(bk + $24);
   if (kind == $0) {
     if (side == $0) {
-      limit(asks, nap, bids, nbp, out, tmp, res, id, price, qty, side, cap)
+      limit(bk + $28, id, price, qty, side, cap)
     } else {
-      limit(bids, nbp, asks, nap, out, tmp, res, id, price, qty, side, cap)
+      limit(bk, id, price, qty, side, cap)
     }
   } else {
     if (kind == $1) {
       if (side == $0) {
-        market(bids, nbp, out, tmp, res, id, qty, side)
+        market(pb, pnb, po, pt, pr, id, qty, side)
       } else {
-        market(asks, nap, out, tmp, res, id, qty, side)
+        market(pa, pna, po, pt, pr, id, qty, side)
       }
     } else {
-      cancel(bids, nbp, asks, nap, tmp, res, id)
+      cancel(pb, pnb, pa, pna, pt, pr, id)
     }
   }
 }.

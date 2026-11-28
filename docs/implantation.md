@@ -9,12 +9,12 @@
 - **Preuves** (`proofs/`, sémantique à fuites de bedrock2, logique de séparation) : `match_step` raffine `mstep` (`MatchStep.v`) ; `match_run` raffine `match_` : la mémoire finale contient le côté restant et les échanges de la spécification (`MatchRun.v`) ; invariants de boucle (`LoopInv.v`).
 - **Insertion** (`spec/InsertImpl.v`, `proofs/InsertStep.v`) : `ins_run` raffine `insert` (`iiter_insert`) ; **annulation** (`spec/CancelImpl.v`, `proofs/CancelStep.v`) : `cx_run` raffine `rev (rm i l)` et `rmq` sous identifiants distincts (`cancel_model`). **Contrôle d'identifiant** : `has_run` met dans `st` `existsb (Nat.eqb i) (ids l)` (`proofs/HasId.v`).
 - **Hypothèses des théorèmes** : champs d'ordre, quantité du preneur, prix et nombre d'ordres < 2^32 ; capacité du tableau d'échanges > nombre d'ordres du côté consommé.
-- **Taille** (compilateur prouvé de bedrock2, RV32IM ; `proofs/MatchSize.v`) : 906 instructions = 3 624 octets pour les fonctions compilables (appariement, insertion, annulation, recherche d'identifiant, `lim_check`, `lim_rest`, `cancel_side`, `cancel`), pile requise 54 mots.
+- **Taille** (compilateur prouvé de bedrock2, RV32IM ; `proofs/MatchSize.v`) : 1 327 instructions = 5 308 octets pour les vingt-trois fonctions, pile requise 114 mots. `limit` et `book_step` reçoivent des pointeurs vers des structures en mémoire (limite de 8 arguments du compilateur).
 - `Print Assumptions` (`proofs/MatchAssumptions.v`) : « Closed under the global context » pour `iter_match`, `ms_stop_ok`, `ms_full_ok`, `ms_part_ok`, `match_step_ok`, `match_run_ok`, `iiter_insert`, `ins_step_ok`, `ins_put_ok`, `ins_run_ok`, `cancel_model`, `cx_copy_ok`, `cx_step_ok`, `cx_run_ok`.
 
 - **Collage** (`src/GlueCode.v`, `proofs/Glue.v`, `proofs/GlueSpec.v`) : `lim_check`, `lim_match`, `lim_rest`, `limit`, `market`, `cancel_side`, `cancel`, `book_step`. **`book_step_ok`** : pour un événement `e` (limit, market, cancel) et un carnet `b` satisfaisant `Inv`, la mémoire finale contient les deux côtés de `rbook (step b e)`, les échanges `rtrades (step b e)` et le résultat `[nombre d'échanges ; posé ; abandonné ; 0]`. Hypothèse : place pour le reliquat du côté où il se pose (`room`) ; `limit` refuse sinon (statut 2, rien n'est modifié, `limit_ok`). Aucun axiome.
 
 ## Reste
-- `lim_match` (9 arguments), `limit` (12) et `book_step` (13) dépassent les 8 arguments du compilateur bedrock2 : prouvés au niveau bedrock2, pas encore compilés en RV32IM (`market` en dépend). Regrouper les pointeurs dans une structure en mémoire et reprouver ces fonctions.
+- Exécution sur le processeur Aizelin (jalon 3).
 - Longueurs de capacité du côté consommé non suivies (`book_step_ok` ne donne pas `|O'| + |OS'| = capacité`).
 - Exécution sur le processeur Aizelin (jalon 3).
