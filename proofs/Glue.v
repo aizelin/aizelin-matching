@@ -458,4 +458,51 @@ Section WithParameters.
       wa_goal. change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *.
       ecancel_assumption.
   Qed.
+
+  Global Instance spec_of_cancel : spec_of "cancel" :=
+    fnspec! "cancel" bids nbp asks nap tmp res id /
+      (L SS A SA : list ord) (i : nat) (x y r0 r1 r2 r3 : word) R,
+    { requires k tr m := m =* wa bids (flat_o ((rev L ++ SS)%list)) * wa nbp [W (List.length L)] *
+                           wa asks (flat_o ((rev A ++ SA)%list)) * wa nap [W (List.length A)] *
+                           wa tmp [x; y] * wa res [r0; r1; r2; r3] * R /\
+        id = W i /\ Z.of_nat (List.length L) < 2 ^ 32 /\ Z.of_nat (List.length A) < 2 ^ 32 /\ Z.of_nat i < 2 ^ 32 /\
+        Forall ord_ok L /\ Forall ord_ok A /\ NoDup (map oid L) /\ NoDup (map oid A);
+      ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
+        exists SS' SA' z0 z1, M =* wa bids (flat_o ((rev (rm i L) ++ SS')%list)) * wa nbp [W (List.length (rm i L))] *
+          wa asks (flat_o ((rev (rm i A) ++ SA')%list)) * wa nap [W (List.length (rm i A))] *
+          wa tmp [z0; z1] * wa res [bits.of_Z 32 0; bits.of_Z 32 0; W (rmq i L + rmq i A); bits.of_Z 32 0] * R /\
+        (List.length (rm i L) + List.length SS' = List.length L + List.length SS)%nat /\
+        (List.length (rm i A) + List.length SA' = List.length A + List.length SA)%nat }.
+
+  Lemma cancel_ok : program_logic_goal_for_function! cancel.
+  Proof.
+    repeat straightline.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end. seprewrite_in wa4 Hm.
+    straightline_call.
+    { refine (conj _ (conj _ (conj _ (conj _ (conj _ _))))).
+      - ecancel_assumption.
+      - reflexivity.
+      - assumption.
+      - assumption.
+      - assumption.
+      - assumption. }
+    intros (rr & -> & -> & (kk & ->) & (SS' & z0 & z1 & Hm1 & Hl1) & Hr).
+    repeat straightline.
+    straightline_call.
+    { refine (conj _ (conj _ (conj _ (conj _ (conj _ _))))).
+      - ecancel_assumption.
+      - reflexivity.
+      - assumption.
+      - assumption.
+      - assumption.
+      - assumption. }
+    intros (rr2 & -> & -> & (kk2 & ->) & (SA' & w0 & w1 & Hm2 & Hl2) & Hr2).
+    repeat straightline.
+    split; [close_trace|].
+    eexists SS', SA', _, _.
+    split; [|split; assumption].
+    wa_goal. repeat (match goal with yy := _ |- _ => subst yy end).
+    rewrite W_add. change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *.
+    match goal with Hx : sep _ _ _ |- _ => seprewrite_in (wa2 tmp w0 w1) Hx end. ecancel_assumption.
+  Qed.
 End WithParameters.

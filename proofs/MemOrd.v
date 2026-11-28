@@ -235,3 +235,6 @@ Qed.
 Lemma adr_eq (a : word) (x y z : Z) : x = (y + z)%Z ->
   Zmod.add (Zmod.add a (bits.of_Z 32 y)) (bits.of_Z 32 z) = Zmod.add a (bits.of_Z 32 x).
 Proof. intros ->. apply addr_add. Qed.
+
+Lemma W_add a b : W (a + b) = Zmod.add (W a) (W b).
+Proof. unfold W. rewrite Nat2Z.inj_add. ZnWords. Qed.
