@@ -16,10 +16,10 @@
 - **Event sequence** (`src/RunCode.v`, `proofs/RunPure.v`, `proofs/Run.v`): `book_run` calls `book_step` on an array of `n` 5-word events and advances the output pointer by the number of trades produced. **`book_run_ok`**: final memory holds both sides of `fst (run b es)` and the trades `snd (run b es)` laid end to end in the output area. Hypotheses: `Inv`, room (`room`) before each event of the sequence, output area > `n × capacity + capacity`. No axiom.
 
 ## Remaining
-- Execution of `book_run` (event sequence in one call) on the RTL: the RTL test calls `book_step` event by event.
+- Nothing open on the execution side.
 
 ## Cross-check by execution
 `bash tools/match-test/run.sh` (WSL: riscv64-unknown-elf-gcc, qemu-system-riscv32, python3): the C emitted by bedrock2's `ToCString` back end (`src/match.gen.c`, `proofs/MatchC.v`) is built for RV32IM and run under QEMU on 4,000 pseudo-random events (1,562 with trades, 1,526 rested remainders, 73 "side full" refusals, 18 effective cancels); outputs are identical to `tools/match-test/ref.py` (the specification in Python). 
 
 ## Execution on the RTL
-`bash tools/match-rtl/run.sh` (build-host: verilator, riscv64-unknown-elf-gcc): the binary encoded by `proofs/MatchSize.v` (1,493 instructions, 5,972 bytes, at 0x2000), linked behind a C harness (`tools/match-rtl/`), runs on the complete system (`system.v` + `mkTop`, IADDR=12) in Verilator simulation. 4,000 events: check digests (FNV-1a, 41 points) identical to those of `tools/match-test/ref.py`.
+`bash tools/match-rtl/run.sh` (build-host: verilator, riscv64-unknown-elf-gcc): the binary encoded by `proofs/MatchSize.v` (1,493 instructions, 5,972 bytes, at 0x2000), linked behind a C harness (`tools/match-rtl/`), runs on the complete system (`system.v` + `mkTop`, IADDR=12) in Verilator simulation. 4,000 events: check digests (FNV-1a, 41 points) identical to those of `tools/match-test/ref.py`. `RUN=1 bash tools/match-rtl/run.sh`: same binary, one `book_run` call per batch of 10 events (`harness_run.c`, `refhash.py 10`); same 41 digests (117 s).
