@@ -15,3 +15,6 @@ Print Assumptions CancelImpl.cancel_model.
 Print Assumptions CancelStep.cx_copy_ok.
 Print Assumptions CancelStep.cx_step_ok.
 Print Assumptions CancelStep.cx_run_ok.
+From AizelinMatching Require Import HasId.
+Print Assumptions HasId.has_step_ok.
+Print Assumptions HasId.has_run_ok.

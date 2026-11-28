@@ -13,6 +13,6 @@
 - `Print Assumptions` (`proofs/MatchAssumptions.v`): "Closed under the global context" for `iter_match`, `ms_stop_ok`, `ms_full_ok`, `ms_part_ok`, `match_step_ok`, `match_run_ok`, `iiter_insert`, `ins_step_ok`, `ins_put_ok`, `ins_run_ok`, `cancel_model`, `cx_copy_ok`, `cx_step_ok`, `cx_run_ok`.
 
 ## Remaining
-- Already-present id check (`liveb`), step function (`step`: limit, market, cancel) on the book structure and its refinement theorem.
+- Step function (`step`: limit, market, cancel) on the book structure (glue between `match_run`, `ins_run`, `cx_run`, `has_run`) and its refinement theorem.
 - Rejection on full capacity.
 - Execution on the Aizelin processor (milestone 3).

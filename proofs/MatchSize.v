@@ -28,7 +28,7 @@ Local Instance RV32I_bitwidth: FlatToRiscvCommon.bitwidth_iset 32 RV32IM := eq_r
 
 
 
-Definition fs_match := &[,ms_stop; ms_full; ms_part; match_step; match_run; ins_stop; ins_move; ins_step; ins_put; ins_run; cx_copy; cx_step; cx_run].
+Definition fs_match := &[,ms_stop; ms_full; ms_part; match_step; match_run; ins_stop; ins_move; ins_step; ins_put; ins_run; cx_copy; cx_step; cx_run; has_step; has_run].
 Definition instrs_match :=
   match (compile compile_ext_call fs_match) with Success (instrs, _, _) => instrs | _ => nil end.
 Definition finfo_match :=
