@@ -389,4 +389,73 @@ Section WithParameters.
     repeat (match goal with y := _ |- _ => subst y end).
     change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. ecancel_assumption.
   Qed.
+
+  Global Instance spec_of_cancel_side : spec_of "cancel_side" :=
+    fnspec! "cancel_side" a np tmp id /
+      (L SS : list ord) (i : nat) (x y : word) R ~> q,
+    { requires k tr m := m =* wa a (flat_o ((rev L ++ SS)%list)) * wa np [W (List.length L)] * wa tmp [x; y] * R /\
+        id = W i /\ Z.of_nat (List.length L) < 2 ^ 32 /\ Z.of_nat i < 2 ^ 32 /\ Forall ord_ok L /\ NoDup (map oid L);
+      ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
+        (exists SS' z0 z1, M =* wa a (flat_o ((rev (rm i L) ++ SS')%list)) * wa np [W (List.length (rm i L))] * wa tmp [z0; z1] * R /\
+           (List.length (rm i L) + List.length SS' = List.length L + List.length SS)%nat) /\
+        q = W (rmq i L) }.
+
+  Lemma cancel_side_ok : program_logic_goal_for_function! cancel_side.
+  Proof.
+    repeat straightline.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
+    seprewrite_in wa1 Hm. seprewrite_in wa2 Hm.
+    rewrite flat_o_app in Hm.
+    seprewrite_in (wa_app a (flat_o (rev L)) (flat_o SS)) Hm.
+    repeat straightline.
+    straightline_call.
+    { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))).
+      - coqutil.Map.SeparationLogic.seprewrite wa2. ecancel_assumption.
+      - reflexivity.
+      - reflexivity.
+      - assumption.
+      - assumption.
+      - assumption.
+      - assumption. }
+    intros (-> & -> & (kk & ->) & g & Hm').
+    seprewrite_in wa2 Hm'.
+    repeat straightline.
+    split; [close_trace|].
+    split; [|subst q; reflexivity].
+    pose proof (rm_length i L) as Hrl.
+    assert (Hlr : Datatypes.length (flat_o (rev L)) = (3 * Datatypes.length L)%nat) by (rewrite flat_o_length, length_rev; reflexivity).
+    repeat (match goal with yy := _ |- _ => subst yy end).
+    destruct (hasid i L) eqn:Hh; unfold hcell in Hm'; cbn [b2n b2n_] in *.
+    - (* trouvé *)
+      eexists (g :: SS), _, _.
+      split; [|cbn [Datatypes.length] in *; lia].
+      match goal with Hx : sep _ _ _ |- _ => unfold hcell in Hx; seprewrite_in (wa_app a (flat_o (rev (rm i L))) (enc_o g)) Hx end.
+      rewrite flat_o_app. change (flat_o (g :: SS)) with (enc_o g ++ flat_o SS).
+      coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev (rm i L))) (enc_o g ++ flat_o SS)).
+      coqutil.Map.SeparationLogic.seprewrite (wa_app (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev (rm i L))))))) (enc_o g) (flat_o SS)).
+      assert (Eq : Zmod.add (Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev (rm i L)))))))
+                            (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (enc_o g))))
+                   = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev L)))))).
+      { apply adr_eq. rewrite !flat_o_length, !length_rev. cbn [Datatypes.length enc_o]. lia. }
+      rewrite Eq.
+      assert (Hrm : Datatypes.length (rm i L) = (Datatypes.length L - 1)%nat) by (cbn in Hrl; lia).
+      rewrite Hrm. rewrite (W_sub (Datatypes.length L) 1) by (cbn in Hrl; lia).
+      coqutil.Map.SeparationLogic.seprewrite (wa1 np (Zmod.sub (W (Datatypes.length L)) (W 1))).
+      wa_goal. change (W 1) with (Zmod.of_Z (2 ^ 32) 1) in *.
+      ecancel_assumption.
+    - eexists SS, _, _.
+      split; [|cbn [Datatypes.length] in *; lia].
+      match goal with Hx : sep _ _ _ |- _ => unfold hcell in Hx; rewrite app_nil_r in Hx end.
+      assert (Hrm : Datatypes.length (rm i L) = Datatypes.length L) by (cbn in Hrl; lia).
+      assert (Eq : Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev (rm i L))))))
+                   = Zmod.add a (bits.of_Z 32 (4 * Z.of_nat (Datatypes.length (flat_o (rev L)))))).
+      { f_equal. f_equal. rewrite !flat_o_length, !length_rev, Hrm. reflexivity. }
+      rewrite flat_o_app.
+      coqutil.Map.SeparationLogic.seprewrite (wa_app a (flat_o (rev (rm i L))) (flat_o SS)).
+      rewrite Eq.
+      rewrite Hrm. assert (E0 : forall x : word, Zmod.sub x (Zmod.of_Z (2 ^ 32) 0) = x) by (intros xw; ring). change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. rewrite E0 in *.
+      coqutil.Map.SeparationLogic.seprewrite (wa1 np (W (Datatypes.length L))).
+      wa_goal. change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *.
+      ecancel_assumption.
+  Qed.
 End WithParameters.

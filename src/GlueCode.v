@@ -74,3 +74,21 @@ Definition market := func! (opp, nop, out, tmp, res, id, qty, buy) {
   store4(res + $8, rest);
   store4(res + $12, $0)
 }.
+
+(** Annulation dans un côté : retourne la quantité de l'ordre retiré (0 s'il n'y est pas) et met à jour le compteur. *)
+Definition cancel_side := func! (a, np, tmp, id) ~> q {
+  n = load4(np);
+  cx_run(a, n, tmp, id);
+  f = load4(tmp);
+  q = load4(tmp + $4);
+  store4(np, n - f)
+}.
+
+Definition cancel := func! (bids, nbp, asks, nap, tmp, res, id) {
+  unpack! q1 = cancel_side(bids, nbp, tmp, id);
+  unpack! q2 = cancel_side(asks, nap, tmp, id);
+  store4(res, $0);
+  store4(res + $4, $0);
+  store4(res + $8, q1 + q2);
+  store4(res + $12, $0)
+}.

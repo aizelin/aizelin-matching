@@ -128,7 +128,7 @@ Section WithParameters.
         n = W (List.length l) /\ id = W i /\ Z.of_nat (List.length l) < 2 ^ 32 /\ Z.of_nat i < 2 ^ 32 /\
         Forall ord_ok l /\ NoDup (map oid l);
       ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
-        exists g f', M =* wa a ((flat_o (rev (rm i l)) ++ hcell f' g)%list) * wa st [W (b2n f'); W (rmq i l)] * R }.
+        exists g, M =* wa a ((flat_o (rev (rm i l)) ++ hcell (hasid i l) g)%list) * wa st [W (b2n (hasid i l)); W (rmq i l)] * R }.
 
   Lemma cx_run_ok : program_logic_goal_for_function! cx_run.
   Proof.
@@ -169,10 +169,10 @@ Section WithParameters.
     2: { unfold l0. repeat (rewrite map.get_put_diff by (intro; discriminate)). rewrite map.get_put_same. reflexivity. }
     1: { cbv [Morphisms.pointwise_relation Basics.impl].
          intros k1 t1 mq1 lq1 ((kx1 & ->) & -> & -> & g & Hm2).
-         destruct (cancel_model (Datatypes.length l) i l ltac:(lia) ltac:(assumption)) as [f Hf].
+         pose proof (cancel_model (Datatypes.length l) i l ltac:(lia) ltac:(assumption)) as Hf.
          fold s0 in Hf. rewrite Hf in Hm2. cbn [cd cr cf cq] in Hm2. change (flat_o []) with (@nil word) in Hm2. rewrite app_nil_r in Hm2.
          repeat straightline.
          split; [close_trace|].
-         eexists g, _. ecancel_assumption. }
+         exists g. ecancel_assumption. }
   Qed.
 End WithParameters.

@@ -231,3 +231,7 @@ Proof.
   destruct (Nat.ltb q (oqty m)); [reflexivity|].
   rewrite (IH (q - oqty m)%nat); [reflexivity|]. intros o Ho. apply H. right. exact Ho.
 Qed.
+
+Lemma adr_eq (a : word) (x y z : Z) : x = (y + z)%Z ->
+  Zmod.add (Zmod.add a (bits.of_Z 32 y)) (bits.of_Z 32 z) = Zmod.add a (bits.of_Z 32 x).
+Proof. intros ->. apply addr_add. Qed.

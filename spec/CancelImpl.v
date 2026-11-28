@@ -21,22 +21,24 @@ Fixpoint rmfirst (i : nat) (A : list ord) : list ord :=
 Fixpoint qfirst (i : nat) (A : list ord) (q : nat) : nat :=
   match A with [] => q | a :: r => if Nat.eqb (oid a) i then oqty a else qfirst i r q end.
 
+Definition b2n_ (b : bool) : nat := if b then 1%nat else 0%nat.
+Definition hasid (i : nat) (A : list ord) : bool := existsb (fun o => Nat.eqb (oid o) i) A.
+
 Lemma citer_gen i : forall N D A f q, (length A <= N)%nat ->
-  exists f', citer N i (mkcst D A f q) =
-    mkcst (D ++ (if f then A else rmfirst i A)) [] f' (if f then q else qfirst i A q).
+  citer N i (mkcst D A f q) =
+    mkcst (D ++ (if f then A else rmfirst i A)) [] (f || hasid i A)%bool (if f then q else qfirst i A q).
 Proof.
   induction N as [|N IH]; intros D A f q HN.
-  - destruct A; [|cbn in HN; lia]. exists f. destruct f; cbn; rewrite app_nil_r; reflexivity.
+  - destruct A; [|cbn in HN; lia]. cbn. destruct f; cbn; rewrite app_nil_r; reflexivity.
   - destruct A as [|a r].
-    + cbn [citer cstep cr]. destruct (IH D [] f q ltac:(cbn; lia)) as [f' H]. exists f'. exact H.
+    + cbn [citer cstep cr]. rewrite (IH D [] f q ltac:(cbn; lia)). destruct f; cbn; rewrite app_nil_r; reflexivity.
     + cbn [citer cstep cr cf cd cq]. destruct f.
-      * destruct (IH (D ++ [a]) r true q ltac:(cbn in HN; lia)) as [f' H]. exists f'. rewrite H.
-        rewrite <- app_assoc. reflexivity.
+      * rewrite (IH (D ++ [a]) r true q ltac:(cbn in HN; lia)). rewrite <- app_assoc. reflexivity.
       * destruct (Nat.eqb (oid a) i) eqn:E.
-        -- destruct (IH D r true (oqty a) ltac:(cbn in HN; lia)) as [f' H]. exists f'. rewrite H.
-           cbn [rmfirst qfirst]. rewrite E. reflexivity.
-        -- destruct (IH (D ++ [a]) r false q ltac:(cbn in HN; lia)) as [f' H]. exists f'. rewrite H.
-           cbn [rmfirst qfirst]. rewrite E. rewrite <- app_assoc. reflexivity.
+        -- rewrite (IH D r true (oqty a) ltac:(cbn in HN; lia)).
+           cbn [rmfirst qfirst]. unfold hasid. cbn [existsb]. rewrite E. reflexivity.
+        -- rewrite (IH (D ++ [a]) r false q ltac:(cbn in HN; lia)).
+           cbn [rmfirst qfirst]. unfold hasid. cbn [existsb]. rewrite E. rewrite <- app_assoc. reflexivity.
 Qed.
 
 Definition nop (i : nat) (o : ord) : bool := negb (Nat.eqb (oid o) i).
@@ -95,15 +97,24 @@ Proof.
   rewrite Hs, IH. cbn. lia.
 Qed.
 
+
+Lemma hasid_rev i l : hasid i (rev l) = hasid i l.
+Proof. unfold hasid. induction l as [|h t IH]; cbn; [reflexivity|]. rewrite existsb_app, IH. cbn. rewrite orb_false_r, orb_comm. reflexivity. Qed.
+
 Theorem cancel_model N i l : (length l <= N)%nat -> NoDup (map oid l) ->
-  exists f, citer N i (mkcst [] (rev l) false 0) = mkcst (rev (rm i l)) [] f (rmq i l).
+  citer N i (mkcst [] (rev l) false 0) = mkcst (rev (rm i l)) [] (hasid i l) (rmq i l).
 Proof.
   intros HN Hd.
-  destruct (citer_gen i N [] (rev l) false 0 ltac:(rewrite length_rev; exact HN)) as [f H]. exists f. rewrite H. cbn [app].
+  rewrite (citer_gen i N [] (rev l) false 0 ltac:(rewrite length_rev; exact HN)). cbn [app orb].
   assert (Hr : NoDup (map oid (rev l))) by (rewrite map_rev; apply NoDup_rev; exact Hd).
-  rewrite (rmfirst_filter i _ Hr), (rm_filter i _ Hd), filter_rev. rewrite (qfirst_qsum i _ Hr), (rmq_qsum i _ Hd), qsum_rev. reflexivity.
+  rewrite (rmfirst_filter i _ Hr), (rm_filter i _ Hd), filter_rev. rewrite (qfirst_qsum i _ Hr), (rmq_qsum i _ Hd), qsum_rev, hasid_rev. reflexivity.
 Qed.
 Print Assumptions cancel_model.
 
+Lemma rm_length i l : (length (rm i l) + b2n_ (hasid i l) = length l)%nat.
+Proof.
+  induction l as [|h t IH]; cbn; [reflexivity|]. unfold hasid in *. cbn [existsb].
+  destruct (Nat.eqb (oid h) i); cbn [orb b2n_ length] in *; lia.
+Qed.
 Lemma citer_S_r N i s : citer (S N) i s = cstep i (citer N i s).
 Proof. revert s. induction N as [|N IH]; intros s; [reflexivity|]. cbn [citer]. apply IH. Qed.
