@@ -1,31 +1,24 @@
-/* Banc d'exécution sur le RTL : même flux d'événements que tools/match-test/harness.c, mais le code appelé est le binaire
-   produit par le compilateur prouvé de bedrock2 (proofs/MatchSize.v), non le C engendré. La sortie est écrite dans un tampon
-   de la RAM (adresse 0x10000 : longueur, puis octets), que le banc Verilator relit. */
-typedef unsigned int uint32_t; typedef unsigned char uint8_t;
-extern uint32_t bs_wrap(uint32_t bk, uint32_t kind, uint32_t side, uint32_t id, uint32_t price, uint32_t qty, uint32_t cap);
-volatile uint32_t done_flag;
-__attribute__((section(".outbuf"))) volatile uint32_t outlen;
-__attribute__((section(".outbuf"))) volatile uint8_t outbuf[60000];
-static void putc_(char c) { outbuf[outlen] = (uint8_t)c; outlen = outlen + 1; }
-static void puts_(const char *s) { while (*s) putc_(*s++); }
-static void print_dec(uint32_t v) {
-  char b[12]; int i = 0;
-  if (v == 0) { putc_('0'); return; }
-  while (v) { b[i++] = '0' + (v % 10); v /= 10; }
-  while (i) putc_(b[--i]);
-}
+/* Banc d'essai de l'appariement sur le RTL d'Aizelin : le code de l'appariement est le binaire produit par le compilateur
+   prouvé de bedrock2 (proofs/MatchSize.v), placé à CODE_BASE ; ce harnais le pilote avec les mêmes événements pseudo-aléatoires que
+   tools/match-test (QEMU).  Au lieu d'imprimer, il accumule un condensé FNV-1a sur 32 bits des mêmes valeurs (événement, résultat,
+   échanges, état des deux côtés) et en range un point de contrôle tous les 100 événements ; tools/match-rtl/refhash.py calcule les
+   mêmes condensés à partir de la spécification (ref.py). */
+typedef unsigned int uint32_t;
 #ifndef NEV
-#define NEV 150
+#define NEV 4000
 #endif
 #define CAP 16
+extern uint32_t callb(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5, uint32_t a6);
 static uint32_t bids[CAP * 3], asks[CAP * 3], nb, na;
 static uint32_t outb[(CAP + 1) * 4], tmp[4], res[4];
 static uint32_t bk[14];
-static uint32_t lcg = 12345;
+uint32_t hist[NEV / 100 + 2];
+static uint32_t lcg = 12345, h = 2166136261u;
 static uint32_t rnd(uint32_t n) { lcg = lcg * 1103515245u + 12345u; return (lcg >> 16) % n; }
-static void print_side(const char *tag, uint32_t *a, uint32_t n) {
-  puts_(tag);
-  for (int i = (int)n - 1; i >= 0; i--) { putc_(' '); print_dec(a[3*i]); putc_(':'); print_dec(a[3*i+1]); putc_(':'); print_dec(a[3*i+2]); }
+static void feed(uint32_t w) { h = (h ^ w) * 16777619u; }
+static void feed_side(uint32_t *a, uint32_t n) {
+  feed(n);
+  for (int i = (int)n - 1; i >= 0; i--) { feed(a[3 * i]); feed(a[3 * i + 1]); feed(a[3 * i + 2]); }
 }
 int main(void) {
   bk[0] = (uint32_t)bids; bk[1] = (uint32_t)&nb; bk[2] = (uint32_t)asks; bk[3] = (uint32_t)&na;
@@ -41,12 +34,13 @@ int main(void) {
     if (kind == 2) { price = 0; qty = 0; }
     if (kind == 1) price = 0;
     res[0] = res[1] = res[2] = res[3] = 0;
-    bs_wrap((uint32_t)bk, kind, side, id, price, qty, CAP);
-    print_dec(kind); putc_(' '); print_dec(side); putc_(' '); print_dec(id); putc_(' '); print_dec(price); putc_(' '); print_dec(qty);
-    puts_(" |"); for (int i = 0; i < 4; i++) { putc_(' '); print_dec(res[i]); }
-    puts_(" |");
-    for (uint32_t t = 0; t < res[0]; t++) { putc_(' '); for (int f = 0; f < 4; f++) { if (f) putc_(','); print_dec(outb[4*t+f]); } }
-    puts_(" |"); print_side(" B", bids, nb); puts_(" |"); print_side(" A", asks, na); putc_('\n');
+    callb(CODE_BASE + BOOK_STEP, (uint32_t)bk, kind, side, id, price, qty, CAP);
+    feed(kind); feed(side); feed(id); feed(price); feed(qty);
+    for (int i = 0; i < 4; i++) feed(res[i]);
+    for (uint32_t t = 0; t < res[0] * 4; t++) feed(outb[t]);
+    feed_side(bids, nb); feed_side(asks, na);
+    if ((ev + 1) % 100 == 0) hist[(ev + 1) / 100 - 1] = h;
   }
-  return 0;
+  hist[NEV / 100] = 0xC0FFEE;
+  for (;;) ;
 }
