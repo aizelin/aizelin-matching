@@ -15,10 +15,13 @@
 ## Remaining
 - Step function (`step`: limit, market, cancel) on the book structure (glue between `match_run`, `ins_run`, `cx_run`, `has_run`) and its refinement theorem.
 - Rejection on full capacity.
-- Execution on the Aizelin processor (milestone 3).
+- Execution of the compiled binary on the Aizelin processor RTL (milestone 3).
 - **Glue** (`src/GlueCode.v`, `proofs/Glue.v`, `proofs/GlueSpec.v`): `lim_check`, `lim_match`, `lim_rest`, `limit`, `market`, `cancel_side`, `cancel`, `book_step`. **`book_step_ok`**: for an event `e` (limit, market, cancel) and a book `b` satisfying `Inv`, final memory holds both sides of `rbook (step b e)`, the trades `rtrades (step b e)` and the result `[trade count; rested; dropped; 0]`. Hypothesis: room for the remainder on the resting side (`room`); `limit` otherwise refuses (status 2, nothing modified, `limit_ok`). No axiom.
 
 ## Remaining
-- Execution on the Aizelin processor (milestone 3).
+- Execution of the compiled binary on the Aizelin processor RTL (milestone 3).
 - Capacity lengths of the consumed side are not tracked (`book_step_ok` gives no `|O'| + |OS'| = capacity`).
-- Execution on the Aizelin processor (milestone 3).
+- Execution of the compiled binary on the Aizelin processor RTL (milestone 3).
+
+## Cross-check by execution
+`bash tools/match-test/run.sh` (WSL: riscv64-unknown-elf-gcc, qemu-system-riscv32, python3): the C emitted by bedrock2's `ToCString` back end (`src/match.gen.c`, `proofs/MatchC.v`) is built for RV32IM and run under QEMU on 4,000 pseudo-random events (1,562 with trades, 1,526 rested remainders, 73 "side full" refusals, 18 effective cancels); outputs are identical to `tools/match-test/ref.py` (the specification in Python). This is not an execution on the Aizelin processor's RTL: the proved compiler's output (5,308 bytes) has not been run on the RTL bench.

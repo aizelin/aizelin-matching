@@ -15,6 +15,9 @@
 - **Collage** (`src/GlueCode.v`, `proofs/Glue.v`, `proofs/GlueSpec.v`) : `lim_check`, `lim_match`, `lim_rest`, `limit`, `market`, `cancel_side`, `cancel`, `book_step`. **`book_step_ok`** : pour un événement `e` (limit, market, cancel) et un carnet `b` satisfaisant `Inv`, la mémoire finale contient les deux côtés de `rbook (step b e)`, les échanges `rtrades (step b e)` et le résultat `[nombre d'échanges ; posé ; abandonné ; 0]`. Hypothèse : place pour le reliquat du côté où il se pose (`room`) ; `limit` refuse sinon (statut 2, rien n'est modifié, `limit_ok`). Aucun axiome.
 
 ## Reste
-- Exécution sur le processeur Aizelin (jalon 3).
+- Exécution du binaire compilé sur le RTL du processeur Aizelin (jalon 3).
 - Longueurs de capacité du côté consommé non suivies (`book_step_ok` ne donne pas `|O'| + |OS'| = capacité`).
-- Exécution sur le processeur Aizelin (jalon 3).
+- Exécution du binaire compilé sur le RTL du processeur Aizelin (jalon 3).
+
+## Test croisé en exécution
+`bash tools/match-test/run.sh` (WSL : riscv64-unknown-elf-gcc, qemu-system-riscv32, python3) : le C engendré par le back-end `ToCString` de bedrock2 (`src/match.gen.c`, `proofs/MatchC.v`) est compilé en RV32IM et exécuté sous QEMU sur 4 000 événements pseudo-aléatoires (1 562 avec échanges, 1 526 reliquats posés, 73 refus « côté plein », 18 annulations effectives) ; les sorties sont identiques à celles de `tools/match-test/ref.py` (spécification en Python). Ce n'est pas une exécution sur le RTL du processeur Aizelin : le code compilé par le compilateur prouvé (5 308 octets) n'a pas été exécuté sur le banc RTL.
