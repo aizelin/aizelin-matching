@@ -221,3 +221,13 @@ Qed.
 
 Lemma insert_length R o l : length (insert R o l) = S (length l).
 Proof. induction l as [|h t IH]; cbn; [reflexivity|]. destruct (R (oprice h) (oprice o)); cbn; [rewrite IH|]; reflexivity. Qed.
+
+Lemma match_cross_ext (c1 c2 : nat -> bool) tk : forall O q,
+  (forall o, In o O -> c1 (oprice o) = c2 (oprice o)) -> match_ c1 tk q O = match_ c2 tk q O.
+Proof.
+  induction O as [|m rest IH]; intros q H; cbn [match_]; [reflexivity|].
+  rewrite (H m (or_introl eq_refl)). destruct (Nat.eqb q 0); [reflexivity|].
+  destruct (c2 (oprice m)); [|reflexivity].
+  destruct (Nat.ltb q (oqty m)); [reflexivity|].
+  rewrite (IH (q - oqty m)%nat); [reflexivity|]. intros o Ho. apply H. right. exact Ho.
+Qed.

@@ -61,3 +61,16 @@ Definition limit := func! (same, nsp, opp, nop, out, tmp, res, id, price, qty, b
     store4(res + $12, $2)
   }
 }.
+
+(** Ordre au marché : apparie [qty] contre [opp] sans limite de prix ; le reliquat est abandonné. [res] comme pour [limit]. *)
+Definition market := func! (opp, nop, out, tmp, res, id, qty, buy) {
+  no = load4(nop);
+  price = buy * $4294967295;
+  lim_match(opp, nop, no, out, tmp, id, price, qty, buy);
+  rest = load4(tmp);
+  ntr = load4(tmp + $4);
+  store4(res, ntr);
+  store4(res + $4, $0);
+  store4(res + $8, rest);
+  store4(res + $12, $0)
+}.

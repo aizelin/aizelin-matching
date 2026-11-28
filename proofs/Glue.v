@@ -332,4 +332,61 @@ Section WithParameters.
       change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. change (W 2) with (Zmod.of_Z (2 ^ 32) 2) in *.
       Show. ecancel_assumption.
   Qed.
+
+  Global Instance spec_of_market : spec_of "market" :=
+    fnspec! "market" opp nop out tmp res id qty buy /
+      (O OS : list ord) (pad : list (word * word * word * word)) (x0 x1 x2 x3 r0 r1 r2 r3 : word)
+      (isb : bool) (i q : nat) R,
+    { requires k tr m := m =* wa opp (flat_o ((rev O ++ OS)%list)) * wa nop [W (List.length O)] * wa out (flatw pad) *
+                           wa tmp [x0; x1; x2; x3] * wa res [r0; r1; r2; r3] * R /\
+        id = W i /\ qty = W q /\ buy = W (b2n isb) /\
+        Z.of_nat (List.length O) < 2 ^ 32 /\ Z.of_nat q < 2 ^ 32 /\ Z.of_nat i < 2 ^ 32 /\
+        Forall ord_ok O /\ (List.length O < List.length pad)%nat;
+      ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
+        exists OS' pad' y0 y1 y2 y3, M =* wa opp (flat_o ((rev (mopp (match_ (fun _ => true) i q O)) ++ OS')%list)) *
+          wa nop [W (List.length (mopp (match_ (fun _ => true) i q O)))] *
+          wa out ((flat_t (mts (match_ (fun _ => true) i q O)) ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
+          wa res [W (List.length (mts (match_ (fun _ => true) i q O))); bits.of_Z 32 0; W (mq (match_ (fun _ => true) i q O)); bits.of_Z 32 0] * R /\
+        (List.length (mts (match_ (fun _ => true) i q O)) + List.length pad' = List.length pad)%nat }.
+
+  Lemma market_ok : program_logic_goal_for_function! market.
+  Proof.
+    repeat straightline.
+    match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
+    seprewrite_in wa1 Hm. seprewrite_in wa4 Hm. seprewrite_in wa4 Hm.
+    repeat straightline.
+    assert (Hu : Zmod.unsigned price = (if isb then 4294967295 else 0)%Z) by (subst price buy; destruct isb; vm_compute; reflexivity).
+    set (pr := Z.to_nat (Zmod.unsigned price)).
+    assert (Hpz : Z.of_nat pr = (if isb then 4294967295 else 0)%Z).
+    { unfold pr. rewrite Z2Nat.id; [exact Hu|]. rewrite Hu. destruct isb; lia. }
+    assert (Hpr : price = W pr) by (unfold W; rewrite Hpz, <- Hu; symmetry; apply Zmod.of_Z_unsigned).
+    assert (Hpb : Z.of_nat pr < 2 ^ 32) by (rewrite Hpz; destruct isb; cbn; lia).
+    straightline_call.
+    { refine (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ (conj _ _)))))))))).
+      - coqutil.Map.SeparationLogic.seprewrite wa1. wa_goal. repeat (match goal with y := _ |- _ => subst y end). ecancel_assumption.
+      - reflexivity.
+      - reflexivity.
+      - exact Hpr.
+      - reflexivity.
+      - reflexivity.
+      - assumption.
+      - exact Hpb.
+      - assumption.
+      - assumption.
+      - assumption. }
+    assert (Hext : match_ (cross_of isb pr) i q O = match_ (fun _ => true) i q O).
+    { apply match_cross_ext. intros o Ho. rewrite Forall_forall in *.
+      match goal with HF : forall x, In x O -> ord_ok x |- _ => destruct (HF o Ho) as (Ho1 & Ho2 & Ho3) end.
+      destruct isb; cbn [cross_of]; apply Nat.leb_le; [|lia]. rewrite Hpz in *. lia. }
+    intros (-> & -> & (kk & ->) & OS' & pad' & d & Hm' & Hlen').
+    rewrite Hext in Hm', Hlen'.
+    seprewrite_in wa4 Hm'.
+    repeat straightline.
+    split; [close_trace|].
+    exists OS', pad'. eexists _, _, _, _.
+    split; [|exact Hlen'].
+    wa_goal.
+    repeat (match goal with y := _ |- _ => subst y end).
+    change (W 0) with (Zmod.of_Z (2 ^ 32) 0) in *. ecancel_assumption.
+  Qed.
 End WithParameters.
