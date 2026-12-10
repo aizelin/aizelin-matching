@@ -10,3 +10,7 @@
 - Collage `book_step` prouvé raffiner `step` et suite `book_run` prouvée raffiner `run` (bedrock2, sans axiome, longueurs de capacité propagées) ; compilé en RV32IM (1 493 instructions, 5 972 octets) ; test croisé sous QEMU RV32IM et exécution sur le RTL d'Aizelin (Verilator, système complet) = spécification sur 4 000 événements (`tools/match-test`, `tools/match-rtl`)  ; `book_run` aussi (`RUN=1`).
 
 **English** · Aizelin project 7: proved order-matching engine (limit order book, price-time priority). Status: functional specification and proofs of the book invariants (no crossing, conservation, priority) in Rocq, axiom-free; bedrock2 matching loop proved to refine the specification (axiom-free, 1,128 bytes of RV32IM); the whole book step and the event sequence are proved (bedrock2, axiom-free) and the compiled binary (1,493 instructions) runs on the Aizelin RTL in simulation, identical to the specification on 4,000 events.
+
+## Licence
+
+[Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets incluse.
