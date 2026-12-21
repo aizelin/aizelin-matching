@@ -1,6 +1,6 @@
 # Implantation bedrock2 (jalon 2) : état
 
-[English](implantation.en.md)
+**Français** · [English](implantation.en.md)
 
 ## Fait (sans axiome)
 - **Représentation** : un côté du carnet est un tableau d'ordres de 3 mots 32 bits (id, prix, quantité), le meilleur ordre en dernier ; consommer la tête de la spécification retire le dernier. Les échanges sont écrits dans un tableau de 4 mots (preneur, teneur, prix, quantité). L'état de l'appariement tient en 4 mots (quantité restante, nombre d'échanges, drapeau d'arrêt, nombre d'ordres retirés).
@@ -15,11 +15,19 @@
 - **Collage** (`src/GlueCode.v`, `proofs/Glue.v`, `proofs/GlueSpec.v`) : `lim_check`, `lim_match`, `lim_rest`, `limit`, `market`, `cancel_side`, `cancel`, `book_step`. **`book_step_ok`** : pour un événement `e` (limit, market, cancel) et un carnet `b` satisfaisant `Inv`, la mémoire finale contient les deux côtés de `rbook (step b e)`, les échanges `rtrades (step b e)` et le résultat `[nombre d'échanges ; posé ; abandonné ; 0]`. Hypothèse : place pour le reliquat du côté où il se pose (`room`) ; `limit` refuse sinon (statut 2, rien n'est modifié, `limit_ok`). Aucun axiome. **Capacité** : `book_step_ok` donne aussi, pour chaque côté, `|O'| + |OS'| = capacité` après l'événement (propagée par `match_step`, `match_run`, `lim_match`, `limit`, `market`).
 - **Suite d'événements** (`src/RunCode.v`, `proofs/RunPure.v`, `proofs/Run.v`) : `book_run` appelle `book_step` sur un tableau de `n` événements de 5 mots et fait avancer le pointeur de sortie du nombre d'échanges produits. **`book_run_ok`** : la mémoire finale contient les deux côtés de `fst (run b es)` et les échanges `snd (run b es)` mis bout à bout dans la zone de sortie. Hypothèses : `Inv`, place (`room`) avant chaque événement de la suite, zone de sortie > `n × capacité + capacité`. Aucun axiome.
 
-## Reste
-- Rien d'ouvert côté exécution.
 
 ## Test croisé en exécution
 `bash tools/match-test/run.sh` (WSL : riscv64-unknown-elf-gcc, qemu-system-riscv32, python3) : le C engendré par le back-end `ToCString` de bedrock2 (`src/match.gen.c`, `proofs/MatchC.v`) est compilé en RV32IM et exécuté sous QEMU sur 4 000 événements pseudo-aléatoires (1 562 avec échanges, 1 526 reliquats posés, 73 refus « côté plein », 18 annulations effectives) ; les sorties sont identiques à celles de `tools/match-test/ref.py` (spécification en Python). 
 
 ## Exécution sur le RTL
-`bash tools/match-rtl/run.sh` (build-host : verilator, riscv64-unknown-elf-gcc) : le binaire encodé par `proofs/MatchSize.v` (1 493 instructions, 5 972 octets, à 0x2000), lié derrière un harnais C (`tools/match-rtl/`), s'exécute sur le système complet (`system.v` + `mkTop`, IADDR=12) en simulation Verilator. 4 000 événements : condensés de contrôle (FNV-1a, 41 points) identiques à ceux de `tools/match-test/ref.py`. `RUN=1 bash tools/match-rtl/run.sh` : même binaire, un appel `book_run` par lot de 10 événements (`harness_run.c`, `refhash.py 10`) ; mêmes 41 condensés (117 s).
+`bash tools/match-rtl/run.sh` (WSL : verilator, riscv64-unknown-elf-gcc) : le binaire encodé par `proofs/MatchSize.v` (1 493 instructions, 5 972 octets, à 0x2000), lié derrière un harnais C (`tools/match-rtl/`), s'exécute sur le système complet (`system.v` + `mkTop`, IADDR=12) en simulation Verilator. 4 000 événements : condensés de contrôle (FNV-1a, 41 points) identiques à ceux de `tools/match-test/ref.py`. `RUN=1 bash tools/match-rtl/run.sh` : même binaire, un appel `book_run` par lot de 10 événements (`harness_run.c`, `refhash.py 10`) ; mêmes 41 condensés (117 s).
+
+## Régénérer `src/match.gen.c`
+Sortie de `proofs/MatchC.v` (`match_c_out.out`, dans le dossier de travail de `build-impl.sh`) : retirer le préfixe `     = "`, la fin `"` et `: string`, puis remplacer `""` par `"`.
+
+## Limites
+- **Capacité** : le carnet est un tableau de capacité fixe, la spécification (`step`) a des listes non bornées. `book_step_ok` et `book_run_ok` exigent une place (`room`) avant chaque limite posée : un côté plein n'est pas couvert par le raffinement de `step`. Sans cette place, `limit` refuse (statut 2, mémoire inchangée, `limit_ok`), refus que la spécification ne connaît pas.
+- **Bornes de 32 bits** : champs d'ordre, prix, quantités, nombre d'ordres et d'événements < 2^32 (hypothèses des théorèmes).
+- **Événements** : un événement fait 5 mots ; après chaque événement, le pointeur de sortie avance de `res[0] × 16` octets.
+- **Base de confiance** : le raffinement porte sur la sémantique bedrock2 puis sur le compilateur prouvé ; l'exécution sur le RTL et sous QEMU est un test croisé (4 000 événements, 41 condensés), non une preuve de l'exécution matérielle du binaire.
+- **Modèle** : entiers naturels, un seul instrument, pas d'ordres iceberg ni d'horodatage : l'ordre du carnet est l'ordre d'arrivée.

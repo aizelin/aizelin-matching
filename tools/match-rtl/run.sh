@@ -1,6 +1,6 @@
 #!/bin/bash
 # Exécute sur le RTL d'Aizelin (Verilator, système complet) le binaire de l'appariement produit par le compilateur prouvé de bedrock2.
-# Usage : bash tools/match-rtl/run.sh   (build-host ou WSL ; riscv64-unknown-elf-gcc, verilator, python3)
+# Usage : bash tools/match-rtl/run.sh   (WSL ; riscv64-unknown-elf-gcc, verilator, python3)
 # Variables : RV = dépôt principal construit (défaut ~/risc-v : system.v, scripts), GEN = Verilog régénéré avec IADDR=12
 #   (GEN_OUT=… IADDR=12 scripts/regen-verilog.sh ; défaut ~/gen12/generated-iaddr12), CODE = sortie Rocq de proofs/MatchSize.v
 #   (match-code.out, match-finfo.out ; défaut ~/am-impl), NEV = nombre d'événements (défaut 4000), CYCLES.

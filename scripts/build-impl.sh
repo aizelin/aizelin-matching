@@ -1,5 +1,5 @@
 #!/bin/bash
-# Jalon 2 : code bedrock2 (src/) et preuves (proofs/) ; sur build-host, switch opam riscv-verified.
+# Jalon 2 : code bedrock2 (src/) et preuves (proofs/)  ; WSL, switch opam riscv-verified.
 # Variables : F fiat-crypto déjà construit (défaut ~/sb4/fiat : fournit bedrock2, compiler, riscv, coqutil construits),
 #             ONLY="Module ..." pour ne compiler qu'une partie, WORK dossier de travail (défaut ~/am-impl).
 set -uo pipefail

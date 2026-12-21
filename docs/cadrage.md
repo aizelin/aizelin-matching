@@ -1,6 +1,6 @@
 # Cadrage : moteur d'appariement prouvé (projet 7)
 
-[English](cadrage.en.md)
+**Français** · [English](cadrage.en.md)
 
 ## Sémantique
 Carnet à limites : deux listes d'ordres au repos, achats (`bids`, prix décroissants) et ventes (`asks`, prix croissants) ; à prix égal, l'ordre de la liste est l'ordre d'arrivée (priorité prix-temps). Un ordre au repos : identifiant, prix, quantité > 0 (entiers naturels, pas de flottants).

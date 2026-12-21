@@ -1,6 +1,6 @@
 # Scoping: proved matching engine (project 7)
 
-[Français](cadrage.md)
+[Français](cadrage.md) · **English**
 
 ## Semantics
 Limit order book: two lists of resting orders, bids (descending price) and asks (ascending price); at equal price, list order is arrival order (price-time priority). A resting order has an id, a price and a quantity > 0 (natural numbers, no floats).

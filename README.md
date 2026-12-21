@@ -1,16 +1,21 @@
 # aizelin-matching
 
-**Français** · projet 7 d'Aizelin : moteur d'appariement d'ordres (carnet à limites, priorité prix-temps) prouvé. Cadrage : [docs/cadrage.md](docs/cadrage.md) ([EN](docs/cadrage.en.md)). Licence PolyForm Noncommercial 1.0.0.
+**Français** · [English](README.en.md)
+
+Projet 7 d'Aizelin : moteur d'appariement d'ordres (carnet à limites, priorité prix-temps) prouvé. Cadrage : [docs/cadrage.md](docs/cadrage.md). Licence [Apache-2.0](LICENSE).
 
 ## État
-- `spec/Matching.v` : spécification fonctionnelle (`step`, `run`) et preuves, sans axiome : invariant du carnet (tri, quantités, identifiants, pas de croisement), conservation des quantités, priorité prix-temps, annulation.
-- `spec/TestMatching.v` : scénario calculé.
-- Compilation : `bash scripts/build.sh` (Rocq 9.2, switch opam `riscv-verified`, sous `scripts/rocq-guard.py`) ; `bash scripts/sync.sh` copie vers build-host et compile.
-- Jalon 2 (partiel) : code bedrock2 de l'appariement, de l'insertion et de l'annulation (`src/MatchCode.v`) prouvé raffiner `match_`, `insert` et `rm` (`proofs/`), sans axiome, 2 516 octets RV32IM : [docs/implantation.md](docs/implantation.md). Compilation : `bash scripts/build-impl.sh` (build-host).
-- Collage `book_step` prouvé raffiner `step` et suite `book_run` prouvée raffiner `run` (bedrock2, sans axiome, longueurs de capacité propagées) ; compilé en RV32IM (1 493 instructions, 5 972 octets) ; test croisé sous QEMU RV32IM et exécution sur le RTL d'Aizelin (Verilator, système complet) = spécification sur 4 000 événements (`tools/match-test`, `tools/match-rtl`)  ; `book_run` aussi (`RUN=1`).
+- `spec/Matching.v` : spécification fonctionnelle (`step`, `run`) et preuves, sans axiome : invariant du carnet (tri, quantités, identifiants, pas de croisement), conservation des quantités, priorité prix-temps, annulation. `spec/TestMatching.v` : scénario calculé.
+- `src/`, `proofs/` : code bedrock2 de l'appariement, de l'insertion, de l'annulation, du collage `book_step` et de la suite `book_run`, prouvé raffiner `match_`, `insert`, `rm`, `step` et `run` (sans axiome) ; compilé en RV32IM (1 493 instructions, 5 972 octets) : [docs/implantation.md](docs/implantation.md).
+- Exécution : test croisé sous QEMU RV32IM et sur le RTL d'Aizelin (Verilator, système complet), identique à la spécification sur 4 000 événements, en `book_step` et en `book_run` par lots de 10 (`tools/match-test`, `tools/match-rtl`).
 
-**English** · Aizelin project 7: proved order-matching engine (limit order book, price-time priority). Status: functional specification and proofs of the book invariants (no crossing, conservation, priority) in Rocq, axiom-free; bedrock2 matching loop proved to refine the specification (axiom-free, 1,128 bytes of RV32IM); the whole book step and the event sequence are proved (bedrock2, axiom-free) and the compiled binary (1,493 instructions) runs on the Aizelin RTL in simulation, identical to the specification on 4,000 events.
+## Compilation
+- Spécification : `bash scripts/build.sh` (Rocq 9.2, switch opam `riscv-verified`, sous `scripts/rocq-guard.py`).
+- Implantation et preuves : `bash scripts/build-impl.sh` (fiat-crypto déjà construit, variable `F`).
+- Documentation : `python3 scripts/check-docs.py`.
+
+## Limites
+Capacité fixe du carnet (hypothèse de place `room` des théorèmes), bornes 32 bits, exécution matérielle testée et non prouvée : détail dans [docs/implantation.md](docs/implantation.md#limites).
 
 ## Licence
-
 [Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets incluse.
