@@ -9,7 +9,7 @@ Require Import coqutil.Word.Bitwidth coqutil.Word.Properties coqutil.Byte.
 From Stdlib Require Import Zmod.Bits.
 From Stdlib Require Import List ZArith Lia String Classes.RelationClasses Bool.
 Import ListNotations.
-From AizelinMatching Require Import Matching MatchingImpl InsertImpl CancelImpl MatchCode GlueCode MemOrd Tactics Loop MatchStep MatchRun InsertStep CancelStep HasId GlueSpec.
+From AizelinMatching Require Import Matching Capacity MatchingImpl InsertImpl CancelImpl MatchCode GlueCode MemOrd Tactics Loop MatchStep MatchRun InsertStep CancelStep HasId GlueSpec.
 Local Open Scope Z_scope. Local Open Scope string_scope. Local Open Scope list_scope.
 
 Local Notation word := (bits 32).
@@ -515,15 +515,15 @@ Section WithParameters.
         (List.length (bids b) + List.length SB = capn)%nat /\ (List.length (asks b) + List.length SA = capn)%nat /\
         Z.of_nat (List.length (bids b)) < 2 ^ 32 /\ Z.of_nat (List.length (asks b)) < 2 ^ 32 /\ Z.of_nat capn < 2 ^ 32 /\
         Z.of_nat (ev_id e) < 2 ^ 32 /\ Z.of_nat (ev_price e) < 2 ^ 32 /\ Z.of_nat (ev_qty e) < 2 ^ 32 /\
-        room b capn e /\ (List.length (bids b) < List.length pad)%nat /\ (List.length (asks b) < List.length pad)%nat;
+        (List.length (bids b) < List.length pad)%nat /\ (List.length (asks b) < List.length pad)%nat;
       ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
         exists SB' SA' pad' y0 y1 y2 y3,
-          M =* wa bk [bids_p; nbp; asks_p; nap; out; tmp; res] * wa (Zmod.add bk (bits.of_Z 32 28)) [asks_p; nap; bids_p; nbp; out; tmp; res] * wa bids_p (flat_o ((rev (bids (rbook (step b e))) ++ SB')%list)) * wa nbp [W (List.length (bids (rbook (step b e))))] *
-               wa asks_p (flat_o ((rev (asks (rbook (step b e))) ++ SA')%list)) * wa nap [W (List.length (asks (rbook (step b e))))] *
-               wa out ((flat_t (rtrades (step b e)) ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
-               wa res [W (List.length (rtrades (step b e))); W (rrested (step b e)); W (rdropped (step b e)); bits.of_Z 32 0] * R /\
-          (List.length (rtrades (step b e)) + List.length pad' = List.length pad)%nat /\
-          (List.length (bids (rbook (step b e))) + List.length SB' = capn)%nat /\ (List.length (asks (rbook (step b e))) + List.length SA' = capn)%nat }.
+          M =* wa bk [bids_p; nbp; asks_p; nap; out; tmp; res] * wa (Zmod.add bk (bits.of_Z 32 28)) [asks_p; nap; bids_p; nbp; out; tmp; res] * wa bids_p (flat_o ((rev (bids (rbook (step_cap capn b e))) ++ SB')%list)) * wa nbp [W (List.length (bids (rbook (step_cap capn b e))))] *
+               wa asks_p (flat_o ((rev (asks (rbook (step_cap capn b e))) ++ SA')%list)) * wa nap [W (List.length (asks (rbook (step_cap capn b e))))] *
+               wa out ((flat_t (rtrades (step_cap capn b e)) ++ flatw pad')%list) * wa tmp [y0; y1; y2; y3] *
+               wa res [W (List.length (rtrades (step_cap capn b e))); W (rrested (step_cap capn b e)); W (rdropped (step_cap capn b e)); W (status_cap capn b e)] * R /\
+          (List.length (rtrades (step_cap capn b e)) + List.length pad' = List.length pad)%nat /\
+          (List.length (bids (rbook (step_cap capn b e))) + List.length SB' = capn)%nat /\ (List.length (asks (rbook (step_cap capn b e))) + List.length SA' = capn)%nat }.
 
   Lemma book_step_ok : program_logic_goal_for_function! book_step.
   Proof.
@@ -531,7 +531,7 @@ Section WithParameters.
     match goal with Hx : sep _ _ _ |- _ => rename Hx into Hm end.
     seprewrite_in wa7 Hm. seprewrite_in wa7 Hm.
     repeat straightline.
-    destruct e as [[|] ie pe qe|[|] ie qe|ie]; cbn [ev_kind ev_buy ev_id ev_price ev_qty room] in *.
+    destruct e as [[|] ie pe qe|[|] ie qe|ie]; cbn [ev_kind ev_buy ev_id ev_price ev_qty] in *.
     - (* limit achat *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
       2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
@@ -557,8 +557,17 @@ Section WithParameters.
         - assumption.
         - assumption. }
       intros (-> & -> & (kk & ->) & Hpost).
-      assert (Hlb : Nat.ltb (Datatypes.length (bids b)) capn = true) by (apply Nat.ltb_lt; assumption).
-      rewrite Hlb in Hpost.
+      unfold step_cap, status_cap. cbn [full event_qty]. rewrite Nat.leb_antisym.
+      destruct (Nat.ltb (Datatypes.length (bids b)) capn) eqn:Hlb; cbn [negb]; cbn iota.
+      2: { (* côté plein : rien n'est modifié, statut 2 *)
+        seprewrite_in wa7 Hpost.
+        repeat straightline.
+        split; [close_trace|].
+        cbn [rbook rtrades rrested rdropped]. exists SB, SA, pad, x0, x1, x2, x3.
+        split; [|split; [reflexivity|split; assumption]].
+        change (flat_t []) with (@nil word). cbn [List.app].
+        change (W (Datatypes.length (@nil trade))) with (bits.of_Z 32 0). change (W 0) with (bits.of_Z 32 0). change (W 2) with (bits.of_Z 32 2).
+        coqutil.Map.SeparationLogic.seprewrite wa7. coqutil.Map.SeparationLogic.seprewrite wa7. ecancel_assumption. }
       rewrite step_limit_buy.
       destruct (limr true (bids b) (asks b) ie pe qe) as [[[[L' O'] ts] rest] drop] eqn:El.
       destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2 & Hc3).
@@ -567,6 +576,7 @@ Section WithParameters.
       split; [close_trace|].
       cbn [rbook rtrades rrested rdropped bids asks].
       exists SS', OS', pad', y0, y1, y2, y3.
+      change (W 0) with (bits.of_Z 32 0).
       split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
     - (* limit vente *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
@@ -593,8 +603,17 @@ Section WithParameters.
         - assumption.
         - assumption. }
       intros (-> & -> & (kk & ->) & Hpost).
-      assert (Hlb : Nat.ltb (Datatypes.length (asks b)) capn = true) by (apply Nat.ltb_lt; assumption).
-      rewrite Hlb in Hpost.
+      unfold step_cap, status_cap. cbn [full event_qty]. rewrite Nat.leb_antisym.
+      destruct (Nat.ltb (Datatypes.length (asks b)) capn) eqn:Hlb; cbn [negb]; cbn iota.
+      2: { (* côté plein : rien n'est modifié, statut 2 *)
+        seprewrite_in wa7 Hpost.
+        repeat straightline.
+        split; [close_trace|].
+        cbn [rbook rtrades rrested rdropped]. exists SB, SA, pad, x0, x1, x2, x3.
+        split; [|split; [reflexivity|split; assumption]].
+        change (flat_t []) with (@nil word). cbn [List.app].
+        change (W (Datatypes.length (@nil trade))) with (bits.of_Z 32 0). change (W 0) with (bits.of_Z 32 0). change (W 2) with (bits.of_Z 32 2).
+        coqutil.Map.SeparationLogic.seprewrite wa7. coqutil.Map.SeparationLogic.seprewrite wa7. ecancel_assumption. }
       rewrite step_limit_sell.
       destruct (limr false (asks b) (bids b) ie pe qe) as [[[[L' O'] ts] rest] drop] eqn:El.
       destruct Hpost as (SS' & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc1 & Hc2 & Hc3).
@@ -603,6 +622,7 @@ Section WithParameters.
       split; [close_trace|].
       cbn [rbook rtrades rrested rdropped bids asks].
       exists OS', SS', pad', y0, y1, y2, y3.
+      change (W 0) with (bits.of_Z 32 0).
       split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
     - (* marché achat *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
@@ -626,7 +646,7 @@ Section WithParameters.
       intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2 & Hc3).
       repeat straightline.
       split; [close_trace|].
-      rewrite step_market_buy.
+      unfold step_cap, status_cap. cbn [full]. cbn iota. rewrite step_market_buy.
       cbn [rbook rtrades rrested rdropped bids asks].
       exists SB, OS', pad', y0, y1, y2, y3.
       change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
@@ -652,7 +672,7 @@ Section WithParameters.
       intros (-> & -> & (kk & ->) & OS' & pad' & y0 & y1 & y2 & y3 & Hm' & Hc2 & Hc3).
       repeat straightline.
       split; [close_trace|].
-      rewrite step_market_sell.
+      unfold step_cap, status_cap. cbn [full]. cbn iota. rewrite step_market_sell.
       cbn [rbook rtrades rrested rdropped bids asks].
       exists OS', SA, pad', y0, y1, y2, y3.
       change (W 0) with (Zmod.of_Z (2 ^ 32) 0). split; [coqutil.Map.SeparationLogic.seprewrite wa7; coqutil.Map.SeparationLogic.seprewrite wa7; ecancel_assumption|split; [exact Hc2|cbn [bids asks]; split; lia]].
@@ -677,7 +697,7 @@ Section WithParameters.
       intros (-> & -> & (kk & ->) & SS' & SA' & z0 & z1 & Hm' & Hc1 & Hc2).
       repeat straightline.
       split; [close_trace|].
-      rewrite step_cancel. cbn [rbook rtrades rrested rdropped bids asks].
+      unfold step_cap, status_cap. cbn [full]. cbn iota. rewrite step_cancel. cbn [rbook rtrades rrested rdropped bids asks].
       eexists SS', SA', pad, z0, z1, x2, x3.
       split; [|split; [cbn; lia|split; cbn; lia]].
       seprewrite_in wa2 Hm'.

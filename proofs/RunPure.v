@@ -1,7 +1,7 @@
 (** Faits purs pour la composition de [book_step] sur une suite d'événements : bornes, [ord_ok] conservé, découpage de [run]. *)
 From Stdlib Require Import List Arith Lia Bool ZArith Zmod.Bits.
 Import ListNotations.
-From AizelinMatching Require Import Matching MatchingImpl GlueSpec MemOrd.
+From AizelinMatching Require Import Matching Capacity MatchingImpl GlueSpec MemOrd.
 
 Local Open Scope list_scope.
 Local Notation word := (bits 32).
@@ -75,30 +75,37 @@ Proof.
   - cbn. lia.
 Qed.
 
-Lemma run_app l1 : forall b l2, run b (l1 ++ l2) =
-  (fst (run (fst (run b l1)) l2), snd (run b l1) ++ snd (run (fst (run b l1)) l2)).
+Lemma step_cap_ord_ok C b e : Forall ord_ok (bids b) -> Forall ord_ok (asks b) -> ev_ok e ->
+  Forall ord_ok (bids (rbook (step_cap C b e))) /\ Forall ord_ok (asks (rbook (step_cap C b e))).
+Proof. intros Hb Ha He. unfold step_cap. destruct (full C b e); [split; assumption|apply step_ord_ok; assumption]. Qed.
+
+Lemma step_cap_nt_le C b e : (length (rtrades (step_cap C b e)) <= Nat.max (length (bids b)) (length (asks b)))%nat.
+Proof. unfold step_cap. destruct (full C b e); [cbn; lia|apply step_nt_le]. Qed.
+
+Lemma run_cap_app C l1 : forall b l2, run_cap C b (l1 ++ l2) =
+  (fst (run_cap C (fst (run_cap C b l1)) l2), snd (run_cap C b l1) ++ snd (run_cap C (fst (run_cap C b l1)) l2)).
 Proof.
   induction l1 as [|x t IH]; intros b l2.
-  - cbn. destruct (run b l2); reflexivity.
-  - cbn [app run]. rewrite (IH (rbook (step b x)) l2).
-    destruct (run (rbook (step b x)) t) as [b1 t1]; cbn [fst snd]. destruct (run b1 l2) as [b2 t2]; cbn [fst snd].
+  - cbn. destruct (run_cap C b l2); reflexivity.
+  - cbn [app run_cap]. rewrite (IH (rbook (step_cap C b x)) l2).
+    destruct (run_cap C (rbook (step_cap C b x)) t) as [b1 t1]; cbn [fst snd]. destruct (run_cap C b1 l2) as [b2 t2]; cbn [fst snd].
     rewrite app_assoc. reflexivity.
 Qed.
 
-Lemma run_snoc es b e : run b (es ++ [e]) =
-  (rbook (step (fst (run b es)) e), snd (run b es) ++ rtrades (step (fst (run b es)) e)).
+Lemma run_cap_snoc C es b e : run_cap C b (es ++ [e]) =
+  (rbook (step_cap C (fst (run_cap C b es)) e), snd (run_cap C b es) ++ rtrades (step_cap C (fst (run_cap C b es)) e)).
 Proof.
-  rewrite run_app. cbn [run]. destruct (step (fst (run b es)) e) as [bk ts r d]; cbn. rewrite app_nil_r. reflexivity.
+  rewrite run_cap_app. cbn [run_cap]. destruct (step_cap C (fst (run_cap C b es)) e) as [bk ts r d]; cbn. rewrite app_nil_r. reflexivity.
 Qed.
 
-Lemma run_ord_ok es : forall b, Forall ord_ok (bids b) -> Forall ord_ok (asks b) -> Forall ev_ok es ->
-  Forall ord_ok (bids (fst (run b es))) /\ Forall ord_ok (asks (fst (run b es))).
+Lemma run_cap_ord_ok C es : forall b, Forall ord_ok (bids b) -> Forall ord_ok (asks b) -> Forall ev_ok es ->
+  Forall ord_ok (bids (fst (run_cap C b es))) /\ Forall ord_ok (asks (fst (run_cap C b es))).
 Proof.
-  induction es as [|e t IH]; intros b Hb Ha He; cbn [run]; [split; assumption|].
+  induction es as [|e t IH]; intros b Hb Ha He; cbn [run_cap]; [split; assumption|].
   inversion He as [|? ? He1 Ht]; subst.
-  destruct (step_ord_ok b e Hb Ha He1) as [H1 H2].
-  pose proof (IH (rbook (step b e)) H1 H2 Ht) as H.
-  destruct (run (rbook (step b e)) t) as [b' ts]. exact H.
+  destruct (step_cap_ord_ok C b e Hb Ha He1) as [H1 H2].
+  pose proof (IH (rbook (step_cap C b e)) H1 H2 Ht) as H.
+  destruct (run_cap C (rbook (step_cap C b e)) t) as [b' ts]. exact H.
 Qed.
 
 Lemma evs_decomp : forall (es : list event) j d, (j < length es)%nat -> es = firstn j es ++ nth j es d :: skipn (S j) es.

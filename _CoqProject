@@ -1,4 +1,6 @@
 -Q spec AizelinMatching
 spec/Matching.v
+spec/Capacity.v
+spec/Priority.v
 spec/TestMatching.v
 spec/MatchingImpl.v

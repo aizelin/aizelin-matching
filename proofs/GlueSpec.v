@@ -43,13 +43,6 @@ Definition ev_buy (e : event) : bool := match e with Limit Buy _ _ _ | Market Bu
 Definition ev_id (e : event) : nat := match e with Limit _ i _ _ => i | Market _ i _ => i | Cancel i => i end.
 Definition ev_price (e : event) : nat := match e with Limit _ _ p _ => p | _ => 0%nat end.
 Definition ev_qty (e : event) : nat := match e with Limit _ _ _ q => q | Market _ _ q => q | Cancel _ => 0%nat end.
-Definition room (b : book) (capn : nat) (e : event) : Prop :=
-  match e with
-  | Limit Buy _ _ _ => (length (bids b) < capn)%nat
-  | Limit Sell _ _ _ => (length (asks b) < capn)%nat
-  | _ => True
-  end.
-
 Lemma step_market_buy b i q :
   step b (Market Buy i q) = mkresult (mkbook (bids b) (mopp (match_ (fun _ => true) i q (asks b)))) (mts (match_ (fun _ => true) i q (asks b))) 0 (mq (match_ (fun _ => true) i q (asks b))).
 Proof. reflexivity. Qed.

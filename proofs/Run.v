@@ -1,4 +1,4 @@
-(** Composition de [book_step] sur une suite d'événements : [book_run] (src/RunCode.v) réalise [Matching.run]. *)
+(** Composition de [book_step] sur une suite d'événements : [book_run] (src/RunCode.v) réalise [Capacity.run_cap] : la suite bornée, côtés pleins compris. *)
 Require Import bedrock2.LeakageWeakestPrecondition.
 Require Import bedrock2.Semantics bedrock2.LeakageSemantics bedrock2.FE310CSemantics.
 Require Import coqutil.Map.Interface coqutil.Map.Properties bedrock2.Map.Separation bedrock2.Map.SeparationLogic.
@@ -9,7 +9,7 @@ Require Import coqutil.Word.Bitwidth coqutil.Word.Properties coqutil.Byte.
 From Stdlib Require Import Zmod.Bits.
 From Stdlib Require Import List ZArith Lia String Classes.RelationClasses Bool.
 Import ListNotations.
-From AizelinMatching Require Import Matching MatchingImpl InsertImpl CancelImpl MatchCode GlueCode RunCode MemOrd Tactics Loop MatchStep MatchRun InsertStep CancelStep HasId GlueSpec RunPure Glue.
+From AizelinMatching Require Import Matching Capacity MatchingImpl InsertImpl CancelImpl MatchCode GlueCode RunCode MemOrd Tactics Loop MatchStep MatchRun InsertStep CancelStep HasId GlueSpec RunPure Glue.
 Local Open Scope Z_scope. Local Open Scope string_scope. Local Open Scope list_scope.
 
 Local Notation word := (bits 32).
@@ -91,10 +91,9 @@ Section WithParameters.
         Inv b /\ Forall ord_ok (bids b) /\ Forall ord_ok (asks b) /\
         (Datatypes.length (bids b) + Datatypes.length SB = capn)%nat /\ (Datatypes.length (asks b) + Datatypes.length SA = capn)%nat /\
         Z.of_nat capn < 2 ^ 32 /\ Z.of_nat (Datatypes.length es) < 2 ^ 32 /\ Forall ev_ok es /\
-        (forall j, (j < Datatypes.length es)%nat -> room (fst (run b (firstn j es))) capn (nth j es (Cancel 0))) /\
         (Datatypes.length es * capn + capn < Datatypes.length pad)%nat;
       ensures K T M := T = tr /\ (exists k', K = k' ++ k) /\
-        runst bk ev out bids_p nbp asks_p nap tmp res pad capn R es (fst (run b es)) (snd (run b es)) M }.
+        runst bk ev out bids_p nbp asks_p nap tmp res pad capn R es (fst (run_cap capn b es)) (snd (run_cap capn b es)) M }.
 
   Lemma book_run_ok : program_logic_goal_for_function! book_run.
   Proof.
@@ -108,15 +107,14 @@ Section WithParameters.
     assert (Hcapb : Z.of_nat capn < 2 ^ 32) by assumption.
     assert (Hesb : Z.of_nat (Datatypes.length es) < 2 ^ 32) by assumption.
     assert (Hevs : Forall ev_ok es) by assumption.
-    assert (Hroom : forall j, (j < Datatypes.length es)%nat -> room (fst (run b (firstn j es))) capn (nth j es (Cancel 0))) by assumption.
     assert (Hpad : (Datatypes.length es * capn + capn < Datatypes.length pad)%nat) by assumption.
     eapply LeakageWeakestPreconditionProperties.Proper_cmd; [|
       refine (while_counter_var functions _ _ "n" (Datatypes.length es)
-        (fun j m' => runst bk ev out bids_p nbp asks_p nap tmp res pad capn R es (fst (run b (firstn j es))) (snd (run b (firstn j es))) m' /\
-                     (Datatypes.length (snd (run b (firstn j es))) <= j * capn)%nat)
+        (fun j m' => runst bk ev out bids_p nbp asks_p nap tmp res pad capn R es (fst (run_cap capn b (firstn j es))) (snd (run_cap capn b (firstn j es))) m' /\
+                     (Datatypes.length (snd (run_cap capn b (firstn j es))) <= j * capn)%nat)
         Hesb ?[Hb1] ltac:(discriminate) ?[Hstep1] _ _ _ 0%nat ltac:(lia) ?[Hinv1])].
     4: {
-      cbn [firstn run fst snd]. split; [|cbn; lia].
+      cbn [firstn run_cap fst snd]. split; [|cbn; lia].
       exists SB, SA, pad, x0, x1, x2, x3, r0, r1, r2, r3. split; [|repeat split; try assumption; cbn; lia].
       unfold outp. cbn [flat_t flat_map Datatypes.length]. change (4 * Z.of_nat 0) with 0.
       replace (Zmod.add out (bits.of_Z 32 0)) with out by ZnWords.
@@ -125,16 +123,15 @@ Section WithParameters.
     3: {
       intros j mA kA trA Hj (Hr & Htl).
       destruct Hr as (SB' & SA' & pad' & y0 & y1 & y2 & y3 & z0 & z1 & z2 & z3 & Hm0 & Hc1 & Hc2 & Hc3).
-      set (bj := fst (run b (firstn j es))) in *.
-      set (Tj := snd (run b (firstn j es))) in *.
+      set (bj := fst (run_cap capn b (firstn j es))) in *.
+      set (Tj := snd (run_cap capn b (firstn j es))) in *.
       set (ee := nth j es (Cancel 0)) in *.
       assert (Hevj : Forall ev_ok (firstn j es)).
       { pose proof (firstn_skipn j es) as Hfs. pose proof Hevs as Hevs'. rewrite <- Hfs in Hevs'. apply Forall_app in Hevs'. tauto. }
       assert (Hee : ev_ok ee) by (apply (proj1 (Forall_forall _ _) Hevs); apply nth_In; exact Hj).
-      destruct (run_ord_ok (firstn j es) b Hob0 Hoa0 Hevj) as [Hobj Hoaj].
-      pose proof (run_inv b (firstn j es) HInv0) as HIj.
-      pose proof (Hroom j Hj) as Hroomj.
-      pose proof (step_nt_le bj ee) as Hnt.
+      destruct (run_cap_ord_ok capn (firstn j es) b Hob0 Hoa0 Hevj) as [Hobj Hoaj].
+      pose proof (run_cap_inv capn (firstn j es) b HInv0) as HIj.
+      pose proof (step_cap_nt_le capn bj ee) as Hnt.
       pose proof (Nat.mul_le_mono_r j (Datatypes.length es) capn (Nat.lt_le_incl _ _ Hj)) as Hmul.
       assert (HS : (S j * capn = j * capn + capn)%nat) by (cbn; lia).
       assert (Hbl : (Datatypes.length (bids bj) <= capn)%nat) by lia.
@@ -156,9 +153,9 @@ Section WithParameters.
         repeat split; first [reflexivity | assumption | lia]. }
       intros (-> & -> & (kk & ->) & SB2 & SA2 & pad2 & u0 & u1 & u2 & u3 & Hm1 & Hl3 & Hc4 & Hc5).
        seprewrite_in (wa7 bk bids_p nbp asks_p nap (outp out Tj) tmp res) Hm1. seprewrite_in (wa7 (Zmod.add bk (bits.of_Z 32 28)) asks_p nap bids_p nbp (outp out Tj) tmp res) Hm1.
-       seprewrite_in (wa4 res (W (Datatypes.length (rtrades (step bj ee)))) (W (rrested (step bj ee))) (W (rdropped (step bj ee))) (bits.of_Z 32 0)) Hm1.
+       seprewrite_in (wa4 res (W (Datatypes.length (rtrades (step_cap capn bj ee)))) (W (rrested (step_cap capn bj ee))) (W (rdropped (step_cap capn bj ee))) (W (status_cap capn bj ee))) Hm1.
        seprewrite_in (wa4 tmp u0 u1 u2 u3) Hm1.
-       seprewrite_in (wa_app (outp out Tj) (flat_t (rtrades (step bj ee))) (flatw pad2)) Hm1.
+       seprewrite_in (wa_app (outp out Tj) (flat_t (rtrades (step_cap capn bj ee))) (flatw pad2)) Hm1.
        rewrite flat_t_length, <- slot_addr in Hm1.
        repeat straightline.
        split.
@@ -166,12 +163,12 @@ Section WithParameters.
        split; [reflexivity|].
        split.
        { unfold l0, l'. rewrite map.put_put_same. f_equal. unfold t. exact (eq_sym (W_S j)). }
-       rewrite (firstn_S_snoc j es (Cancel 0) Hj), run_snoc. cbn [fst snd]. fold bj Tj ee.
+       rewrite (firstn_S_snoc j es (Cancel 0) Hj), run_cap_snoc. cbn [fst snd]. fold bj Tj ee.
        split.
-       { exists SB2, SA2, pad2, u0, u1, u2, u3, (W (Datatypes.length (rtrades (step bj ee)))), (W (rrested (step bj ee))), (W (rdropped (step bj ee))), (bits.of_Z 32 0).
+       { exists SB2, SA2, pad2, u0, u1, u2, u3, (W (Datatypes.length (rtrades (step_cap capn bj ee)))), (W (rrested (step_cap capn bj ee))), (W (rdropped (step_cap capn bj ee))), (W (status_cap capn bj ee)).
          split; [|repeat split; try assumption; rewrite length_app; lia].
          rewrite outp_app. rewrite flat_t_app.
-         coqutil.Map.SeparationLogic.seprewrite (wa_app out (flat_t Tj) (flat_t (rtrades (step bj ee)))).
+         coqutil.Map.SeparationLogic.seprewrite (wa_app out (flat_t Tj) (flat_t (rtrades (step_cap capn bj ee)))).
          coqutil.Map.SeparationLogic.seprewrite (evs_split ev A j es (Cancel 0) Hj eq_refl).
          change (flat_ev (nth j es (Cancel 0))) with [W (ev_kind ee); W (b2n (ev_buy ee)); W (ev_id ee); W (ev_price ee); W (ev_qty ee)].
          coqutil.Map.SeparationLogic.seprewrite (wa5 A (W (ev_kind ee)) (W (b2n (ev_buy ee))) (W (ev_id ee)) (W (ev_price ee)) (W (ev_qty ee))).
