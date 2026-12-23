@@ -1,8 +1,27 @@
+<div align="center">
+
 # aizelin-matching
 
 [Français](README.fr.md) · **English**
 
-Aizelin project 7: proved order-matching engine (limit order book, price-time priority). Scoping: [docs/cadrage.en.md](docs/cadrage.en.md). License: [Apache-2.0](LICENSE).
+**An order-matching engine, proved in Rocq.**<br/>
+Price first, then time; quantities are conserved; the book never crosses.
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+![Rocq: 9.2](https://img.shields.io/badge/Rocq-9.2-c2410c)
+![RV32IM: bedrock2](https://img.shields.io/badge/RV32IM-bedrock2-283272)
+
+[How it works](#how-it-works) · [Status](#status) · [Building](#building) · [Limits](#limits)
+
+</div>
+
+---
+
+## How it works
+
+<p align="center">
+  <img alt="aizelin-matching: orders go to a specification proved to respect price-time priority and conserve quantities; the bedrock2 code is proved to refine it; the binary is not covered by the theorems" src="docs/img/how-it-works.en.svg" width="640">
+</p>
 
 ## Status
 - `spec/Matching.v`: functional specification (`step`, `run`) and proofs, axiom-free: book invariant (sorting, quantities, identifiers, no crossing), quantity conservation, price-time priority, cancellation. `spec/Priority.v`: per-order conservation, strict priority, maker price, exhaustion by a market order. `spec/Capacity.v`: fixed-capacity specification (`step_cap`, `run_cap`). `spec/TestMatching.v`: computed scenarios.

@@ -1,8 +1,27 @@
+<div align="center">
+
 # aizelin-matching
 
 **Français** · [English](README.md)
 
-Projet 7 d'Aizelin : moteur d'appariement d'ordres (carnet à limites, priorité prix-temps) prouvé. Cadrage : [docs/cadrage.md](docs/cadrage.md). Licence [Apache-2.0](LICENSE).
+**Un moteur d'appariement d'ordres, prouvé en Rocq.**<br/>
+Le prix d'abord, puis l'ancienneté ; les quantités se conservent ; le carnet ne se croise jamais.
+
+[![Licence : Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+![Rocq: 9.2](https://img.shields.io/badge/Rocq-9.2-c2410c)
+![RV32IM: bedrock2](https://img.shields.io/badge/RV32IM-bedrock2-283272)
+
+[Comment ça marche](#comment-ça-marche) · [État](#état) · [Compilation](#compilation) · [Limites](#limites)
+
+</div>
+
+---
+
+## Comment ça marche
+
+<p align="center">
+  <img alt="aizelin-matching : les ordres vont à une spécification prouvée respecter la priorité prix puis temps et conserver les quantités ; le code bedrock2 est prouvé la raffiner ; le binaire n'est pas couvert par les théorèmes" src="docs/img/how-it-works.fr.svg" width="640">
+</p>
 
 ## État
 - `spec/Matching.v` : spécification fonctionnelle (`step`, `run`) et preuves, sans axiome : invariant du carnet (tri, quantités, identifiants, pas de croisement), conservation des quantités, priorité prix-temps, annulation. `spec/Priority.v` : conservation ordre par ordre, priorité stricte, prix du teneur, épuisement par un ordre au marché. `spec/Capacity.v` : spécification à capacité fixe (`step_cap`, `run_cap`). `spec/TestMatching.v` : scénarios calculés.
