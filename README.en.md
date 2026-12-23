@@ -15,7 +15,7 @@ Aizelin project 7: proved order-matching engine (limit order book, price-time pr
 - Documentation: `python3 scripts/check-docs.py`.
 
 ## Limits
-Fixed book capacity (a limit order is refused when its side is full), 32-bit bounds, hardware execution tested rather than proved: see [docs/implantation.en.md](docs/implantation.en.md#limits).
+Fixed book capacity (a limit order is refused when its side is full), 32-bit bounds, compiler correctness theorem not instantiated (the theorems do not cover the binary), hardware execution tested rather than proved: see [docs/implantation.en.md](docs/implantation.en.md#limits).
 
 ## License
 [Apache License 2.0](LICENSE): free use, commercial included; patent grant included.

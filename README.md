@@ -15,7 +15,7 @@ Projet 7 d'Aizelin : moteur d'appariement d'ordres (carnet à limites, priorité
 - Documentation : `python3 scripts/check-docs.py`.
 
 ## Limites
-Capacité fixe du carnet (un ordre limit est refusé quand son côté est plein), bornes 32 bits, exécution matérielle testée et non prouvée : détail dans [docs/implantation.md](docs/implantation.md#limites).
+Capacité fixe du carnet (un ordre limit est refusé quand son côté est plein), bornes 32 bits, théorème de correction du compilateur non instancié (le binaire n'est pas couvert par les théorèmes), exécution matérielle testée et non prouvée : détail dans [docs/implantation.md](docs/implantation.md#limites).
 
 ## Licence
 [Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets incluse.

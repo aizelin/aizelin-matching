@@ -29,5 +29,5 @@ Output of `proofs/MatchC.v` (`match_c_out.out`, in `build-impl.sh`'s work direct
 - **Capacity**: the book is a fixed-capacity array. A limit order is refused (status 2) when its resting side is full, even if it would have filled entirely: the test precedes matching. This refusal is that of `step_cap` (`spec/Capacity.v`), which `book_step_ok` and `book_run_ok` refine; `run_cap` equals the unbounded specification `run` as long as no side is full (`run_cap_run`).
 - **32-bit bounds**: order fields, prices, quantities, order and event counts < 2^32 (theorem hypotheses).
 - **Events**: an event is 5 words; after each event the output pointer advances by `res[0] × 16` bytes.
-- **Trusted base**: the refinement covers the bedrock2 semantics and then the proved compiler; execution on the RTL and under QEMU is a cross-check (4,000 events, 41 digests), not a proof of the binary's hardware execution.
+- **Trusted base**: the theorems cover the bedrock2 semantics. The proved compiler's correctness theorem is not instantiated on these functions: no theorem covers the RV32IM binary; execution on the RTL and under QEMU is a cross-check (4,000 events, 41 digests), not a proof of the binary's hardware execution.
 - **Model**: natural numbers, a single instrument, no iceberg orders or timestamps: book order is arrival order.
