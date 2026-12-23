@@ -1,21 +1,21 @@
 # aizelin-matching
 
-**Français** · [English](README.en.md)
+[Français](README.fr.md) · **English**
 
-Projet 7 d'Aizelin : moteur d'appariement d'ordres (carnet à limites, priorité prix-temps) prouvé. Cadrage : [docs/cadrage.md](docs/cadrage.md). Licence [Apache-2.0](LICENSE).
+Aizelin project 7: proved order-matching engine (limit order book, price-time priority). Scoping: [docs/cadrage.en.md](docs/cadrage.en.md). License: [Apache-2.0](LICENSE).
 
-## État
-- `spec/Matching.v` : spécification fonctionnelle (`step`, `run`) et preuves, sans axiome : invariant du carnet (tri, quantités, identifiants, pas de croisement), conservation des quantités, priorité prix-temps, annulation. `spec/Priority.v` : conservation ordre par ordre, priorité stricte, prix du teneur, épuisement par un ordre au marché. `spec/Capacity.v` : spécification à capacité fixe (`step_cap`, `run_cap`). `spec/TestMatching.v` : scénarios calculés.
-- `src/`, `proofs/` : code bedrock2 de l'appariement, de l'insertion, de l'annulation, du collage `book_step` et de la suite `book_run`, prouvé raffiner `match_`, `insert`, `rm`, `step_cap` et `run_cap`, côtés pleins compris (sans axiome) ; compilé en RV32IM (1 493 instructions, 5 972 octets) : [docs/implantation.md](docs/implantation.md).
-- Exécution : test croisé sous QEMU RV32IM et sur le RTL d'Aizelin (Verilator, système complet), identique à la spécification sur 4 000 événements, en `book_step` et en `book_run` par lots de 10 (`tools/match-test`, `tools/match-rtl`).
+## Status
+- `spec/Matching.v`: functional specification (`step`, `run`) and proofs, axiom-free: book invariant (sorting, quantities, identifiers, no crossing), quantity conservation, price-time priority, cancellation. `spec/Priority.v`: per-order conservation, strict priority, maker price, exhaustion by a market order. `spec/Capacity.v`: fixed-capacity specification (`step_cap`, `run_cap`). `spec/TestMatching.v`: computed scenarios.
+- `src/`, `proofs/`: bedrock2 code for matching, insertion, cancellation, the `book_step` glue and the `book_run` event sequence, proved to refine `match_`, `insert`, `rm`, `step_cap` and `run_cap`, full sides included (axiom-free); compiled to RV32IM (1,493 instructions, 5,972 bytes): [docs/implantation.en.md](docs/implantation.en.md).
+- Execution: cross-check under QEMU RV32IM and on the Aizelin RTL (Verilator, complete system), identical to the specification on 4,000 events, with `book_step` and with `book_run` in batches of 10 (`tools/match-test`, `tools/match-rtl`).
 
-## Compilation
-- Spécification : `bash scripts/build.sh` (Rocq 9.2, switch opam `riscv-verified`, sous `scripts/rocq-guard.py`).
-- Implantation et preuves : `bash scripts/build-impl.sh` (fiat-crypto déjà construit, variable `F`).
-- Documentation : `python3 scripts/check-docs.py`.
+## Building
+- Specification: `bash scripts/build.sh` (Rocq 9.2, opam switch `riscv-verified`, under `scripts/rocq-guard.py`).
+- Implementation and proofs: `bash scripts/build-impl.sh` (fiat-crypto already built, variable `F`).
+- Documentation: `python3 scripts/check-docs.py`.
 
-## Limites
-Capacité fixe du carnet (un ordre limit est refusé quand son côté est plein), bornes 32 bits, théorème de correction du compilateur non instancié (le binaire n'est pas couvert par les théorèmes), exécution matérielle testée et non prouvée : détail dans [docs/implantation.md](docs/implantation.md#limites).
+## Limits
+Fixed book capacity (a limit order is refused when its side is full), 32-bit bounds, compiler correctness theorem not instantiated (the theorems do not cover the binary), hardware execution tested rather than proved: see [docs/implantation.en.md](docs/implantation.en.md#limits).
 
-## Licence
-[Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets incluse.
+## License
+[Apache License 2.0](LICENSE): free use, commercial included; patent grant included.
