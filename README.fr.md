@@ -35,7 +35,7 @@ Le prix d'abord, puis l'ancienneté ; les quantités se conservent ; le carnet n
 
 ## Limites
 Capacité fixe du carnet (un ordre limit est refusé quand son côté est plein), bornes 32 bits, théorème de correction du compilateur non instancié (le binaire n'est pas couvert par les théorèmes), exécution matérielle testée et non prouvée : détail dans [docs/implantation.md](docs/implantation.md#limites).
-Les preuves ont été recompilées depuis un clone neuf pour cette version ; les essais sur émulateur (QEMU) et en simulation RTL n'ont pas été rejoués. Ces essais donnent aux annulations un mot de sens aléatoire, cas que les hypothèses de `book_step_ok` excluent dans cette version.
+Les preuves ont été recompilées depuis un clone neuf pour cette version et les essais en simulation RTL ont été rejoués ; l'essai sur émulateur l'a été sous qemu-user, avec une sortie par appel système, et non par `tools/match-test/run.sh` (QEMU système). Ces essais donnent aux annulations un mot de sens aléatoire, cas que les hypothèses de `book_step_ok` excluent dans cette version.
 
 ## Licence
 [Apache License 2.0](LICENSE) : usage libre, y compris commercial ; licence de brevets incluse.

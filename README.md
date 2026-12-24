@@ -35,7 +35,7 @@ Price first, then time; quantities are conserved; the book never crosses.
 
 ## Limits
 Fixed book capacity (a limit order is refused when its side is full), 32-bit bounds, compiler correctness theorem not instantiated (the theorems do not cover the binary), hardware execution tested rather than proved: see [docs/implantation.en.md](docs/implantation.en.md#limits).
-The proofs were rebuilt from a fresh clone for this release; the emulator (QEMU) and RTL simulation tests were not replayed. These tests give cancel events a random side word, a case that the hypotheses of `book_step_ok` exclude in this version.
+The proofs were rebuilt from a fresh clone for this release, and the RTL simulation tests were replayed; the emulator test was replayed under qemu-user, with output through a system call, not with `tools/match-test/run.sh` (system QEMU). These tests give cancel events a random side word, a case that the hypotheses of `book_step_ok` exclude in this version.
 
 ## License
 [Apache License 2.0](LICENSE): free use, commercial included; patent grant included.
