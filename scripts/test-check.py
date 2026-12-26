@@ -38,6 +38,14 @@ REFUSES = [
     "Local Set Warnings \"-default\".", "Set Warnings \"+default, -vernacular\".",
     "#[warnings=\"-declaration-outside-section\"] Definition x := 0.",
     "Symbol f : nat -> nat.", "Primitive x := #int63_type.", "Rewrite Rule r := f 0 => 0.",
+    "Include Typ.", "Include Type Typ.", "Include(Typ).", "Include\n  Typ.", "Time Include Typ.", "Timeout 5 Include Typ.",
+    "Timeout 5 Section S. Program Context (x : nat). End S.", "Timeout 5Load \"f\".", "Timeout 5Reset x.",
+    "Timeout 5Axiom x : False.", "Timeout 0x5Parameter x : False.", "Proof. Timeout 5Admitted.", "Timeout 5Include Typ.",
+    "Timeout 1_000 Include Typ.", "Timeout 0x10 Include Typ.", "Timeout 1_000 Module M := E <+ Typ.",
+    "Timeout 1_000 Load \"f\".", "Timeout 0x10 Reset x.",
+    "Redirect \"f\" Include Typ.", "Succeed Include Typ.", "Proof. { Include Typ. }",
+    "From Stdlib Require Import Structures.Equalities. Include Typ.", "Module M. Include Typ. End M.",
+    "Module M <: Typ. Include Typ. End M.", "Include E <+ Typ.", "Module M := E <+ Typ.", "Time Module M := E <+ Typ.",
 ]
 
 ACCEPTES = [
@@ -45,12 +53,14 @@ ACCEPTES = [
     "(* Axiom x : False. (* Admitted. *) *) Definition x := 0.",
     "Definition s := \"Axiom x : False. Admitted.\".",
     "Section S. Context (x : nat). Variable y : nat. Hypothesis H : x = y. End S.",
-    "Timeout 5 Section S. Program Context (x : nat). End S.",
     "#[local] Existing Instance foo.", "Declare Scope s.", "Set Primitive Projections.",
     "Section WithParameters. End WithParameters.",
     "Generalizable Variables A B.", "Generalizable All Variables.", "Generalizable No Variables.",
     "Set Warnings \"-notation-overridden,+vernacular\".", "Unset Definitional UIP.",
     "Inductive op := Load | Reset | Undo.", "Section S. Fail End T. Context (x : nat). End S.",
+    "Definition IncludeAll := 0.", "Definition x := MyInclude.", "Inductive t := IncludeA | A_Include.",
+    "(* Include Typ. Module M := E <+ Typ. *) Definition x := 0.", "Definition s := \"Include Typ. <+\".",
+    "Module IncludeM. End IncludeM.",
 ]
 
 
