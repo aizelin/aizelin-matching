@@ -1,8 +1,9 @@
 /* Banc d'essai de l'appariement sur le RTL d'Aizelin (variante book_run : un appel par lot de 10 événements) : le code de l'appariement est le binaire produit par le compilateur
    prouvé de bedrock2 (proofs/MatchSize.v), placé à CODE_BASE ; ce harnais le pilote avec les mêmes événements pseudo-aléatoires que
-   tools/match-test (QEMU).  Au lieu d'imprimer, il accumule un condensé FNV-1a sur 32 bits des mêmes valeurs (événement, résultat,
-   échanges, état des deux côtés) et en range un point de contrôle tous les 100 événements ; tools/match-rtl/refhash.py calcule les
-   mêmes condensés à partir de la spécification (ref.py). */
+   tools/match-test (QEMU).  Au lieu d'imprimer, il accumule un condensé FNV-1a sur 32 bits, lot par lot : événements du lot,
+   puis ses échanges, puis l'état des deux côtés.  La zone de résultat (res) n'y entre pas.  Un point de contrôle est rangé tous les
+   100 événements ; tools/match-rtl/refhash.py, avec la taille du lot en argument, calcule les mêmes condensés à partir de la
+   spécification (ref.py). */
 typedef unsigned int uint32_t;
 #ifndef NEV
 #define NEV 4000
