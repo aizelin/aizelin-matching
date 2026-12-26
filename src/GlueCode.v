@@ -32,7 +32,9 @@ Definition lim_rest := func! (same, nsp, ns, tmp, id, price, rest, buy) {
   store4(nsp, ns + $1)
 }.
 
-(** Ordre limit complet. [res] = 4 mots : nombre d'échanges, quantité posée, quantité abandonnée, statut (0 = traité, 2 = côté plein : rien n'est modifié). *)
+(** Ordre limit complet. [res] = 4 mots : nombre d'échanges, quantité posée, quantité abandonnée, statut (0 = traité, 2 = côté de pose plein).
+    Côté plein : [res] reçoit [0; 0; qty; 2] ; les deux côtés, leurs compteurs, la zone d'échanges et [tmp] ont le même contenu à la fin qu'au début
+    ([limit_ok], proofs/Glue.v). *)
 Definition limit := func! (sp, id, price, qty, buy, cap) {
   ps = load4(sp);
   pns = load4(sp + $4);

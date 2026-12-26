@@ -15,6 +15,7 @@ Section WhileCounter.
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
   Context {locals: map.map String.string word} {locals_ok: map.ok locals}.
   Context {pick_sp: PickSp}.
+  Context {ext_spec: LeakageSemantics.ExtSpec} {ext_spec_ok: LeakageSemantics.ext_spec.ok ext_spec}.
   Context (fs : env).
 
   Lemma while_counter (c : Syntax.cmd) (l0 : locals) (N : nat) (Inv : nat -> mem -> Prop)

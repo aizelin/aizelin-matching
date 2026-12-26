@@ -20,6 +20,7 @@ Proof. unfold hasf. induction l as [|h t IH]; cbn; [reflexivity|]. rewrite exist
 Section WithParameters.
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
   Context {pick_sp: PickSp}.
+  Context {ext_spec: LeakageSemantics.ExtSpec} {ext_spec_ok: LeakageSemantics.ext_spec.ok ext_spec}.
 
   Global Instance spec_of_lim_check : spec_of "lim_check" :=
     fnspec! "lim_check" same ns opp no tmp id /
@@ -509,8 +510,8 @@ Section WithParameters.
     { requires k tr m := m =* wa bk [bids_p; nbp; asks_p; nap; out; tmp; res] * wa (Zmod.add bk (bits.of_Z 32 28)) [asks_p; nap; bids_p; nbp; out; tmp; res] * wa bids_p (flat_o ((rev (bids b) ++ SB)%list)) * wa nbp [W (List.length (bids b))] *
                            wa asks_p (flat_o ((rev (asks b) ++ SA)%list)) * wa nap [W (List.length (asks b))] *
                            wa out (flatw pad) * wa tmp [x0; x1; x2; x3] * wa res [r0; r1; r2; r3] * R /\
-        kind = W (ev_kind e) /\ side = W (b2n (ev_buy e)) /\ id = W (ev_id e) /\ price = W (ev_price e) /\
-        qty = W (ev_qty e) /\ cap = W capn /\
+        kind = W (ev_kind e) /\ (ev_kind e <> 2%nat -> side = W (b2n (ev_buy e))) /\ id = W (ev_id e) /\
+        (ev_kind e = 0%nat -> price = W (ev_price e)) /\ (ev_kind e <> 2%nat -> qty = W (ev_qty e)) /\ cap = W capn /\
         Inv b /\ Forall ord_ok (bids b) /\ Forall ord_ok (asks b) /\
         (List.length (bids b) + List.length SB = capn)%nat /\ (List.length (asks b) + List.length SA = capn)%nat /\
         Z.of_nat (List.length (bids b)) < 2 ^ 32 /\ Z.of_nat (List.length (asks b)) < 2 ^ 32 /\ Z.of_nat capn < 2 ^ 32 /\
@@ -532,6 +533,11 @@ Section WithParameters.
     seprewrite_in wa7 Hm. seprewrite_in wa7 Hm.
     repeat straightline.
     destruct e as [[|] ie pe qe|[|] ie qe|ie]; cbn [ev_kind ev_buy ev_id ev_price ev_qty] in *.
+    all: repeat match goal with
+         | H : ?a = ?a -> _ |- _ => specialize (H eq_refl)
+         | H : ?a <> ?b -> _ |- _ => specialize (H ltac:(discriminate))
+         end.
+    all: try subst side; try subst price; try subst qty.
     - (* limit achat *)
       hnf. eexists. eexists. split; [repeat straightline|]. split; intros Hv.
       2: { exfalso. repeat (match goal with y := _ |- _ => progress (unfold y in Hv) end). vm_compute in Hv. congruence. }
@@ -559,7 +565,8 @@ Section WithParameters.
       intros (-> & -> & (kk & ->) & Hpost).
       unfold step_cap, status_cap. cbn [full event_qty]. rewrite Nat.leb_antisym.
       destruct (Nat.ltb (Datatypes.length (bids b)) capn) eqn:Hlb; cbn [negb]; cbn iota.
-      2: { (* côté plein : rien n'est modifié, statut 2 *)
+      2: { (* côté plein : par [limit_ok], seul le contenu de [res] peut différer (0, 0, quantité, statut 2).  L'énoncé de [book_step_ok] en
+              retient moins : même carnet, aucun échange, mais valeurs quelconques dans [tmp], les places libres et la zone de sortie *)
         seprewrite_in wa7 Hpost.
         repeat straightline.
         split; [close_trace|].
@@ -605,7 +612,8 @@ Section WithParameters.
       intros (-> & -> & (kk & ->) & Hpost).
       unfold step_cap, status_cap. cbn [full event_qty]. rewrite Nat.leb_antisym.
       destruct (Nat.ltb (Datatypes.length (asks b)) capn) eqn:Hlb; cbn [negb]; cbn iota.
-      2: { (* côté plein : rien n'est modifié, statut 2 *)
+      2: { (* côté plein : par [limit_ok], seul le contenu de [res] peut différer (0, 0, quantité, statut 2).  L'énoncé de [book_step_ok] en
+              retient moins : même carnet, aucun échange, mais valeurs quelconques dans [tmp], les places libres et la zone de sortie *)
         seprewrite_in wa7 Hpost.
         repeat straightline.
         split; [close_trace|].

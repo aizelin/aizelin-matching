@@ -52,6 +52,7 @@ End Mem5.
 Section WithParameters.
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
   Context {pick_sp: PickSp}.
+  Context {ext_spec: LeakageSemantics.ExtSpec} {ext_spec_ok: LeakageSemantics.ext_spec.ok ext_spec}.
 
   Lemma evs_split (a A : word) j es d : (j < Datatypes.length es)%nat -> A = Zmod.add a (Zmod.mul (W j) (bits.of_Z 32 20)) ->
     Lift1Prop.iff1 (wa a (flat_evs es))
@@ -150,7 +151,7 @@ Section WithParameters.
       straightline_call.
       { split; [ecancel_assumption|].
         pose proof HIj as HIj'. decompose record HIj'.
-        repeat split; first [reflexivity | assumption | lia]. }
+        repeat split; first [reflexivity | assumption | lia | (intros; reflexivity)]. }
       intros (-> & -> & (kk & ->) & SB2 & SA2 & pad2 & u0 & u1 & u2 & u3 & Hm1 & Hl3 & Hc4 & Hc5).
        seprewrite_in (wa7 bk bids_p nbp asks_p nap (outp out Tj) tmp res) Hm1. seprewrite_in (wa7 (Zmod.add bk (bits.of_Z 32 28)) asks_p nap bids_p nbp (outp out Tj) tmp res) Hm1.
        seprewrite_in (wa4 res (W (Datatypes.length (rtrades (step_cap capn bj ee)))) (W (rrested (step_cap capn bj ee))) (W (rdropped (step_cap capn bj ee))) (W (status_cap capn bj ee))) Hm1.

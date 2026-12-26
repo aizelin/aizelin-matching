@@ -16,6 +16,7 @@ Section WithParameters.
   Local Notation word := (bits 32).
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
   Context {pick_sp: PickSp}.
+  Context {ext_spec: LeakageSemantics.ExtSpec} {ext_spec_ok: LeakageSemantics.ext_spec.ok ext_spec}.
 
   Global Instance spec_of_ms_stop : spec_of "ms_stop" :=
     fnspec! "ms_stop" st / (q nt d pops : word) R,

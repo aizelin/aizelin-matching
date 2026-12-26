@@ -20,6 +20,7 @@ Definition hasf (i : nat) (A : list ord) : bool := existsb (fun o => Nat.eqb (oi
 Section WithParameters.
   Context {mem: map.map word Byte.byte} {mem_ok: map.ok mem}.
   Context {pick_sp: PickSp}.
+  Context {ext_spec: LeakageSemantics.ExtSpec} {ext_spec_ok: LeakageSemantics.ext_spec.ok ext_spec}.
 
   Global Instance spec_of_has_step : spec_of "has_step" :=
     fnspec! "has_step" a st id t / (D r : list ord) (x : ord) (i : nat) (z : word) R,
