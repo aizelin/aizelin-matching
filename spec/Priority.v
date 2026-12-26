@@ -1,5 +1,5 @@
 (* Ce que chaque échange doit à chaque ordre : conservation ordre par ordre, priorité stricte, prix du teneur,
-   épuisement du carnet opposé par un ordre au marché.  L'invariant et la conservation des totaux ne les donnent pas :
+   ordre de la file après le pas, épuisement du carnet opposé par un ordre au marché.  L'invariant et la conservation des totaux ne les donnent pas :
    un moteur qui n'échange jamais sur un ordre au marché, ou qui sert plusieurs teneurs au prorata, les satisfait.
    Aucun axiome. *)
 From Stdlib Require Import List Arith Lia Bool Sorting.Sorted.
@@ -141,7 +141,84 @@ Proof.
     destruct C as [C|[C|(m & r & _ & C)]]; solve [lia | exact C | discriminate].
 Qed.
 
+(* ================= Ce que le pas ne doit pas faire ================= *)
+(* Les propriétés ci-dessus et la conservation restent vraies d'un moteur qui refuserait tout ordre limit, ou qui viderait
+   le carnet à chaque annulation.  Les trois théorèmes suivants excluent ces deux moteurs. *)
+Definition own_side (s : side) (b : book) : list ord := match s with Buy => bids b | Sell => asks b end.
+Definition own_rank (s : side) : nat -> nat -> bool := match s with Buy => Rbid | Sell => Rask end.
+
+(* Un ordre limit de quantité non nulle et d'identifiant libre est accepté : rien n'est abandonné et, de son côté, le carnet
+   gagne le reliquat (s'il est non nul) et rien d'autre. *)
+Theorem step_limit_accept b s i p q : q <> 0 -> liveb b i = false ->
+  rdropped (step b (Limit s i p q)) = 0 /\
+  own_side s (rbook (step b (Limit s i p q))) =
+    (if Nat.eqb (rrested (step b (Limit s i p q))) 0 then own_side s b
+     else insert (own_rank s) (mkord i p (rrested (step b (Limit s i p q)))) (own_side s b)).
+Proof.
+  intros Hq Hl. apply Nat.eqb_neq in Hq. destruct s; unfold step; rewrite Hq, Hl; cbn; split; reflexivity.
+Qed.
+
+(* Un ordre au marché ne pose rien et ne touche pas à son propre côté. *)
+Theorem step_market_own_side b s i q :
+  rrested (step b (Market s i q)) = 0 /\ own_side s (rbook (step b (Market s i q))) = own_side s b.
+Proof. destruct s; split; reflexivity. Qed.
+
+Lemma rm_filter i l : NoDup (ids l) -> rm i l = filter (fun o => negb (Nat.eqb (oid o) i)) l.
+Proof.
+  induction l as [|h t IH]; cbn; [reflexivity|]. intros Hn. inversion Hn as [|? ? Hh Ht]; subst.
+  destruct (Nat.eqb_spec (oid h) i) as [E|E]; cbn [negb]; [|rewrite IH by exact Ht; reflexivity].
+  subst i. clear IH Hn Ht. induction t as [|a t IH]; cbn; [reflexivity|].
+  destruct (Nat.eqb_spec (oid a) (oid h)) as [F|F]; [exfalso; apply Hh; left; exact F|]. cbn [negb].
+  f_equal. apply IH. intros H. apply Hh. right. exact H.
+Qed.
+
+(* Une annulation retire l'ordre désigné et lui seul, sans changer l'ordre des autres. *)
+Theorem step_cancel_only b i : Inv b ->
+  bids (rbook (step b (Cancel i))) = filter (fun o => negb (Nat.eqb (oid o) i)) (bids b) /\
+  asks (rbook (step b (Cancel i))) = filter (fun o => negb (Nat.eqb (oid o) i)) (asks b).
+Proof. intros HI. cbn. split; apply rm_filter; [exact (inv_nb _ HI)|exact (inv_na _ HI)]. Qed.
+
+(* ================= Ordre des ordres restés au carnet ================= *)
+(* [queue_kept l l'] : la file [l'] est un suffixe de la file [l], dont seul le premier ordre peut avoir perdu de la quantité.
+   Un teneur entamé reste donc en tête, avec son identifiant et son prix. *)
+Definition queue_kept (l l' : list ord) : Prop := exists k,
+  l' = skipn k l \/
+  exists m rest q, skipn k l = m :: rest /\ 0 < q < oqty m /\ l' = mkord (oid m) (oprice m) q :: rest.
+
+Lemma match_queue_kept cross tk : forall opp q, queue_kept opp (mopp (match_ cross tk q opp)).
+Proof.
+  induction opp as [|m rest IH]; intros q; cbn [match_].
+  - exists 0. left. reflexivity.
+  - destruct (Nat.eqb_spec q 0) as [E|E]; [exists 0; left; reflexivity|].
+    destruct (cross (oprice m)); [|exists 0; left; reflexivity].
+    destruct (Nat.ltb_spec q (oqty m)) as [Hlt|Hge].
+    + exists 0. right. exists m, rest, (oqty m - q). cbn. repeat split; lia.
+    + destruct (IH (q - oqty m)) as [k Hk]. exists (S k). exact Hk.
+Qed.
+
+(* Côté consommé d'un pas.  Le côté propre est fixé par [step_limit_accept], [step_limit_refuse] et [step_market_own_side],
+   une annulation par [step_cancel_only] ([maker_side] est vide pour elle). *)
+Theorem step_queue_kept b e : queue_kept (maker_side b e) (maker_side (rbook (step b e)) e).
+Proof.
+  destruct (step_maker_cases b e) as [[_ Hs]|(cross & q & _ & Hs)]; rewrite Hs.
+  - exists 0. left. reflexivity.
+  - apply match_queue_kept.
+Qed.
+
+(* Un ordre limit refusé (quantité nulle ou identifiant pris) laisse le carnet intact. *)
+Theorem step_limit_refuse b s i p q : q = 0 \/ liveb b i = true -> step b (Limit s i p q) = mkresult b [] 0 q.
+Proof.
+  intros H. assert (E : (Nat.eqb q 0 || liveb b i)%bool = true).
+  { destruct H as [->| ->]; [reflexivity|apply orb_true_r]. }
+  destruct s; unfold step; rewrite E; reflexivity.
+Qed.
+
 Print Assumptions step_conserve_per_order.
 Print Assumptions step_strict_priority.
 Print Assumptions step_trade_maker_price.
 Print Assumptions step_market_exhausts.
+Print Assumptions step_limit_accept.
+Print Assumptions step_market_own_side.
+Print Assumptions step_cancel_only.
+Print Assumptions step_queue_kept.
+Print Assumptions step_limit_refuse.

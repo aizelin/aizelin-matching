@@ -2,5 +2,6 @@
 spec/Matching.v
 spec/Capacity.v
 spec/Priority.v
+spec/BookProps.v
 spec/TestMatching.v
 spec/MatchingImpl.v
