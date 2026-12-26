@@ -4,5 +4,15 @@ build/
 *.vok
 *.glob
 .*.aux
+CLAUDE.md
+AGENTS.md
+PASSATION*
+REPRISE*
+DECISIONS-AUTONOMES*
+NOTES-CADRAGE*
+PROJETS-*
+PROMPT-REPRISE*
+briefs-*
+.claude/
 .lia.cache
 .nia.cache
